@@ -1,21 +1,62 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import '../App.css'
 
 function FacultyDashboard() {
   const navigate = useNavigate()
 
-  // Get applications saved in browser storage
-  const [applications, setApplications] = useState(() =>
-    JSON.parse(localStorage.getItem('applications') || '[]')
+  const [applications, setApplications] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [actionMessage, setActionMessage] = useState('')
+  const [forwardingId, setForwardingId] = useState(null)
+
+  // Get the logged-in faculty staff member
+  const loggedInUser = JSON.parse(
+    localStorage.getItem('loggedInUser') || 'null'
   )
 
-  // Calculate application statistics
+  const staffFaculty = loggedInUser?.faculty
+
+  // Retrieve applications belonging to this faculty
+  useEffect(() => {
+    async function fetchApplications() {
+      if (!staffFaculty) {
+        setError(
+          'Your account does not have a faculty assigned. Please contact the administrator.'
+        )
+        setLoading(false)
+        return
+      }
+
+      try {
+        const response = await fetch(
+          `http://localhost:8081/api/applications/faculty/${encodeURIComponent(staffFaculty)}`
+        )
+
+        if (!response.ok) {
+          throw new Error('Unable to retrieve faculty applications.')
+        }
+
+        const data = await response.json()
+        setApplications(data)
+
+      } catch (err) {
+        setError(err.message || 'Unable to connect to the server.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchApplications()
+  }, [staffFaculty])
+
+  // Application statistics
   const total = applications.length
 
   const pending = applications.filter(
-    app => app.status === 'Submitted' || app.status === 'Pending'
+    app => ['Submitted', 'Pending'].includes(app.status)
   ).length
 
   const forwarded = applications.filter(
@@ -27,21 +68,46 @@ function FacultyDashboard() {
   ).length
 
   // Forward application to Administration
-  function forwardApplication(id) {
-    const updatedApplications = applications.map(app =>
-      app.id === id
-        ? { ...app, status: 'Forwarded' }
-        : app
-    )
+  async function forwardApplication(id) {
+    setForwardingId(id)
+    setError('')
+    setActionMessage('')
 
-    setApplications(updatedApplications)
+    try {
+      const response = await fetch(
+        `http://localhost:8081/api/applications/${id}/status`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            status: 'Forwarded'
+          })
+        }
+      )
 
-    localStorage.setItem(
-      'applications',
-      JSON.stringify(updatedApplications)
-    )
+      if (!response.ok) {
+        throw new Error('Unable to forward this application.')
+      }
 
-    alert('Application forwarded to Administration successfully!')
+      const updatedApplication = await response.json()
+
+      setApplications(previousApplications =>
+        previousApplications.map(app =>
+          app.id === id ? updatedApplication : app
+        )
+      )
+
+      setActionMessage(
+        `Application ${id} forwarded to Administration successfully!`
+      )
+
+    } catch (err) {
+      setError(err.message || 'Unable to connect to the server.')
+    } finally {
+      setForwardingId(null)
+    }
   }
 
   // Display readable application types
@@ -53,7 +119,26 @@ function FacultyDashboard() {
       other: 'Other Request'
     }
 
-    return types[type] || type
+    return types[type?.toLowerCase()] || type || 'Not specified'
+  }
+
+  // Format submission date
+  function formatDate(date) {
+    if (!date) return 'Not available'
+
+    const formattedDate = new Date(date)
+
+    if (isNaN(formattedDate.getTime())) {
+      return date
+    }
+
+    return formattedDate.toLocaleDateString()
+  }
+
+  // Logout
+  function handleLogout() {
+    localStorage.removeItem('loggedInUser')
+    navigate('/login')
   }
 
   return (
@@ -70,18 +155,24 @@ function FacultyDashboard() {
         <div className="sidebar-divider"></div>
 
         <nav>
-          <Link to="/faculty-dashboard" className="active">Dashboard</Link>
-          <Link to="/faculty-dashboard">Applications</Link>
+          <Link to="/faculty-dashboard" className="active">
+            Dashboard
+          </Link>
+
+          <a href="#applications">
+            Applications
+          </a>
         </nav>
 
         <button
           className="logout-button"
-          onClick={() => navigate('/login')}
+          onClick={handleLogout}
         >
           Logout
         </button>
 
         <div className="university-logo-container">
+
           <div className="sidebar-divider"></div>
 
           <img
@@ -93,6 +184,7 @@ function FacultyDashboard() {
           <p>Baku State University</p>
 
           <div className="sidebar-divider"></div>
+
         </div>
 
       </aside>
@@ -104,7 +196,7 @@ function FacultyDashboard() {
         <header className="dashboard-header">
           <div>
             <h1>Faculty Staff Dashboard</h1>
-            <p>Review and manage student applications.</p>
+            <p>Review and manage student requests assigned to your faculty.</p>
           </div>
 
           <div className="student-info">
@@ -112,8 +204,20 @@ function FacultyDashboard() {
           </div>
         </header>
 
+        {/* Assigned Faculty */}
+        <section className="dashboard-overview">
+
+          <h2>Your Faculty</h2>
+
+          <p>
+            {staffFaculty || 'No faculty assigned to your account'}
+          </p>
+
+        </section>
+
         {/* Overview */}
         <section className="dashboard-overview">
+
           <h2>Application Overview</h2>
 
           <div className="dashboard-cards">
@@ -139,65 +243,126 @@ function FacultyDashboard() {
             </div>
 
           </div>
+
         </section>
 
         {/* Applications Table */}
-        <section className="applications-section">
+        <section
+          id="applications"
+          className="applications-section"
+        >
+
           <h2>Student Applications</h2>
 
-          <table>
-            <thead>
-              <tr>
-                <th>Application ID</th>
-                <th>Application Type</th>
-                <th>Submission Date</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
+          {loading && (
+            <p>Loading applications...</p>
+          )}
 
-            <tbody>
-              {applications.length > 0 ? (
-                applications.map(application => (
-                  <tr key={application.id}>
+          {error && (
+            <p style={{ color: 'red' }} role="alert">
+              {error}
+            </p>
+          )}
 
-                    <td>
-                      <Link
-                        to={`/application-details/${application.id}`}
-                        className="application-link"
-                      >
-                        {application.id}
-                      </Link>
-                    </td>
+          {actionMessage && (
+            <p style={{ color: 'green' }}>
+              {actionMessage}
+            </p>
+          )}
 
-                    <td>{getApplicationType(application.type)}</td>
-                    <td>{application.submissionDate}</td>
-                    <td>{application.status}</td>
+          {!loading && !error && (
 
-                    <td>
-                      {['Submitted', 'Pending', 'Under Review'].includes(application.status) ? (
-                        <button
-                          className="primary-button"
-                          onClick={() => forwardApplication(application.id)}
-                        >
-                          Forward
-                        </button>
-                      ) : (
-                        <span>Processed</span>
-                      )}
-                    </td>
+            <table>
 
-                  </tr>
-                ))
-              ) : (
+              <thead>
                 <tr>
-                  <td colSpan="5">
-                    No student applications available.
-                  </td>
+                  <th>Application ID</th>
+                  <th>Student Name</th>
+                  <th>Application Type</th>
+                  <th>Submission Date</th>
+                  <th>Status</th>
+                  <th>Action</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+
+                {applications.length > 0 ? (
+
+                  applications.map(application => (
+
+                    <tr key={application.id}>
+
+                      <td>
+                        <Link
+                          to={`/application-details/${application.id}`}
+                          className="application-link"
+                        >
+                          {application.applicationNumber || application.id}
+                        </Link>
+                      </td>
+
+                      <td>{application.studentName}</td>
+
+                      <td>
+                        {getApplicationType(application.applicationType)}
+                      </td>
+
+                      <td>
+                        {formatDate(application.submissionDate)}
+                      </td>
+
+                      <td>{application.status}</td>
+
+                      <td>
+
+                        {['Submitted', 'Pending', 'Under Review'].includes(
+                          application.status
+                        ) ? (
+
+                          <button
+                            className="primary-button"
+                            onClick={() =>
+                              forwardApplication(application.id)
+                            }
+                            disabled={forwardingId === application.id}
+                          >
+                            {forwardingId === application.id
+                              ? 'Forwarding...'
+                              : 'Forward to Administration'}
+                          </button>
+
+                        ) : (
+
+                          <span>
+                            {application.status === 'Forwarded'
+                              ? 'Forwarded'
+                              : 'Processed'}
+                          </span>
+
+                        )}
+
+                      </td>
+
+                    </tr>
+
+                  ))
+
+                ) : (
+
+                  <tr>
+                    <td colSpan="6">
+                      No applications assigned to your faculty.
+                    </td>
+                  </tr>
+
+                )}
+
+              </tbody>
+
+            </table>
+
+          )}
 
         </section>
 

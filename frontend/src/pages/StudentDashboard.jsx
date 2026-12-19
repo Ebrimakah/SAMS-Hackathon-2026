@@ -1,24 +1,66 @@
 
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import '../App.css'
 
 function StudentDashboard() {
+  const navigate = useNavigate()
 
-  // Get applications saved in browser storage
-  const [applications] = useState(() =>
-    JSON.parse(localStorage.getItem('applications') || '[]')
+  const [applications, setApplications] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  // Get logged-in user information
+  const loggedInUser = JSON.parse(
+    localStorage.getItem('loggedInUser') || 'null'
   )
+
+  // Fetch applications from Spring Boot backend
+  useEffect(() => {
+    async function fetchApplications() {
+      try {
+        const response = await fetch(
+          'http://localhost:8081/api/applications'
+        )
+
+        if (!response.ok) {
+          throw new Error('Unable to retrieve applications.')
+        }
+
+        const data = await response.json()
+
+        // Display only applications belonging to this student
+        const studentApplications = data.filter(
+          application =>
+            application.studentName?.toLowerCase() ===
+            loggedInUser?.fullName?.toLowerCase()
+        )
+
+        setApplications(studentApplications)
+
+      } catch (err) {
+        setError(err.message || 'Unable to connect to the server.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchApplications()
+  }, [loggedInUser?.fullName])
 
   // Calculate application statistics
   const total = applications.length
 
   const pending = applications.filter(
-    app => app.status !== 'Completed'
+    app =>
+      ['Submitted', 'Pending', 'Forwarded', 'Under Review']
+        .includes(app.status)
   ).length
 
   const completed = applications.filter(
-    app => app.status === 'Completed'
+    app =>
+      ['Approved', 'Rejected', 'Completed']
+        .includes(app.status)
   ).length
 
   // Display readable application types
@@ -30,7 +72,26 @@ function StudentDashboard() {
       other: 'Other Request'
     }
 
-    return types[type] || type
+    return types[type?.toLowerCase()] || type || 'Not specified'
+  }
+
+  // Format submission date
+  function formatDate(date) {
+    if (!date) return 'Not available'
+
+    const formattedDate = new Date(date)
+
+    if (isNaN(formattedDate.getTime())) {
+      return date
+    }
+
+    return formattedDate.toLocaleDateString()
+  }
+
+  // Logout
+  function handleLogout() {
+    localStorage.removeItem('loggedInUser')
+    navigate('/login')
   }
 
   return (
@@ -49,21 +110,32 @@ function StudentDashboard() {
 
         {/* Navigation */}
         <nav>
-          <Link to="/student-dashboard" className="active">Dashboard</Link>
-          <Link to="/submit-application">Submit Application</Link>
-          <a href="#applications">My Applications</a>
-          <Link to="/student-profile">My Profile</Link>
+          <Link to="/student-dashboard" className="active">
+            Dashboard
+          </Link>
+
+          <Link to="/submit-application">
+            Submit Application
+          </Link>
+
+          <a href="#applications">
+            My Applications
+          </a>
+
+          <Link to="/student-profile">
+            My Profile
+          </Link>
         </nav>
 
         {/* Logout */}
         <button
           className="logout-button"
-          onClick={() => window.location.href = '/login'}
+          onClick={handleLogout}
         >
           Logout
         </button>
 
-        {/* University Logo at Bottom */}
+        {/* University Logo */}
         <div className="university-logo-container">
 
           <div className="sidebar-divider"></div>
@@ -89,7 +161,10 @@ function StudentDashboard() {
         <header className="dashboard-header">
           <div>
             <h1>Student Dashboard</h1>
-            <p>Welcome back! Manage your applications here.</p>
+            <p>
+              Welcome back, {loggedInUser?.fullName || 'Student'}!
+              Manage your applications here.
+            </p>
           </div>
 
           <div className="student-info">
@@ -125,43 +200,62 @@ function StudentDashboard() {
         <section id="applications" className="applications-section">
           <h2>Recent Applications</h2>
 
-          <table>
-            <thead>
-              <tr>
-                <th>Application ID</th>
-                <th>Application Type</th>
-                <th>Submission Date</th>
-                <th>Status</th>
-              </tr>
-            </thead>
+          {loading && (
+            <p>Loading your applications...</p>
+          )}
 
-            <tbody>
-              {applications.length > 0 ? (
-                applications.map(application => (
-                  <tr key={application.id}>
-                    <td>
-                      <Link
-                        to={`/application-details/${application.id}`}
-                        className="application-link"
-                      >
-                        {application.id}
-                      </Link>
-                    </td>
+          {error && (
+            <p style={{ color: 'red' }}>
+              {error}
+            </p>
+          )}
 
-                    <td>{getApplicationType(application.type)}</td>
-                    <td>{application.submissionDate}</td>
-                    <td>{application.status}</td>
-                  </tr>
-                ))
-              ) : (
+          {!loading && !error && (
+            <table>
+              <thead>
                 <tr>
-                  <td colSpan="4">
-                    No applications submitted yet.
-                  </td>
+                  <th>Application ID</th>
+                  <th>Application Type</th>
+                  <th>Submission Date</th>
+                  <th>Status</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+                {applications.length > 0 ? (
+                  applications.map(application => (
+                    <tr key={application.id}>
+                      <td>
+                        <Link
+                          to={`/application-details/${application.id}`}
+                          className="application-link"
+                        >
+                          {application.applicationNumber || application.id}
+                        </Link>
+                      </td>
+
+                      <td>
+                        {getApplicationType(application.applicationType)}
+                      </td>
+
+                      <td>
+                        {formatDate(application.submissionDate)}
+                      </td>
+
+                      <td>{application.status}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="4">
+                      No applications submitted yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
+
         </section>
 
       </main>

@@ -1,47 +1,101 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import '../App.css'
 
 function AdministratorDashboard() {
   const navigate = useNavigate()
 
-  // Get applications saved in browser storage
-  const [applications, setApplications] = useState(() =>
-    JSON.parse(localStorage.getItem('applications') || '[]')
+  const [applications, setApplications] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [actionMessage, setActionMessage] = useState('')
+  const [processingId, setProcessingId] = useState(null)
+
+  // Retrieve applications from Spring Boot backend
+  useEffect(() => {
+    async function fetchApplications() {
+      try {
+        const response = await fetch(
+          'http://localhost:8081/api/applications'
+        )
+
+        if (!response.ok) {
+          throw new Error('Unable to retrieve applications.')
+        }
+
+        const data = await response.json()
+        setApplications(data)
+
+      } catch (err) {
+        setError(err.message || 'Unable to connect to the server.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchApplications()
+  }, [])
+
+  // Applications forwarded by Faculty Staff
+  const forwardedApplications = applications.filter(
+    app => app.status === 'Forwarded'
   )
 
-  // Calculate application statistics
+  // Calculate statistics
   const total = applications.length
 
-  const pending = applications.filter(
-    app =>
-      app.status === 'Submitted' ||
-      app.status === 'Pending' ||
-      app.status === 'Forwarded' ||
-      app.status === 'Under Review'
-  ).length
+  const pending = forwardedApplications.length
 
   const completed = applications.filter(
-    app => app.status === 'Completed'
+    app =>
+      ['Approved', 'Rejected', 'Completed'].includes(app.status)
   ).length
 
-  // Update application status
-  function updateApplicationStatus(id, newStatus) {
-    const updatedApplications = applications.map(app =>
-      app.id === id
-        ? { ...app, status: newStatus }
-        : app
-    )
+  // Approve or reject an application
+  async function updateApplicationStatus(id, newStatus) {
+    setProcessingId(id)
+    setError('')
+    setActionMessage('')
 
-    setApplications(updatedApplications)
+    try {
+      const response = await fetch(
+        `http://localhost:8081/api/applications/${id}/status`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            status: newStatus
+          })
+        }
+      )
 
-    localStorage.setItem(
-      'applications',
-      JSON.stringify(updatedApplications)
-    )
+      if (!response.ok) {
+        throw new Error(
+          `Unable to ${newStatus.toLowerCase()} this application.`
+        )
+      }
 
-    alert(`Application ${newStatus.toLowerCase()} successfully!`)
+      // Update the displayed application
+      setApplications(previousApplications =>
+        previousApplications.map(app =>
+          app.id === id
+            ? { ...app, status: newStatus }
+            : app
+        )
+      )
+
+      setActionMessage(
+        `Application ${id} has been ${newStatus.toLowerCase()} successfully!`
+      )
+
+    } catch (err) {
+      setError(err.message || 'Unable to connect to the server.')
+    } finally {
+      setProcessingId(null)
+    }
   }
 
   // Display readable application types
@@ -53,7 +107,26 @@ function AdministratorDashboard() {
       other: 'Other Request'
     }
 
-    return types[type] || type
+    return types[type?.toLowerCase()] || type || 'Not specified'
+  }
+
+  // Format submission date
+  function formatDate(date) {
+    if (!date) return 'Not available'
+
+    const formattedDate = new Date(date)
+
+    if (isNaN(formattedDate.getTime())) {
+      return date
+    }
+
+    return formattedDate.toLocaleDateString()
+  }
+
+  // Logout
+  function handleLogout() {
+    localStorage.removeItem('loggedInUser')
+    navigate('/login')
   }
 
   return (
@@ -70,18 +143,24 @@ function AdministratorDashboard() {
         <div className="sidebar-divider"></div>
 
         <nav>
-          <Link to="/admin-dashboard" className="active">Dashboard</Link>
-          <Link to="/admin-dashboard">Applications</Link>
+          <Link to="/admin-dashboard" className="active">
+            Dashboard
+          </Link>
+
+          <a href="#applications">
+            Applications
+          </a>
         </nav>
 
         <button
           className="logout-button"
-          onClick={() => navigate('/login')}
+          onClick={handleLogout}
         >
           Logout
         </button>
 
         <div className="university-logo-container">
+
           <div className="sidebar-divider"></div>
 
           <img
@@ -93,6 +172,7 @@ function AdministratorDashboard() {
           <p>Baku State University</p>
 
           <div className="sidebar-divider"></div>
+
         </div>
 
       </aside>
@@ -104,7 +184,9 @@ function AdministratorDashboard() {
         <header className="dashboard-header">
           <div>
             <h1>Administrator Dashboard</h1>
-            <p>Review, process and manage student applications.</p>
+            <p>
+              Review, process and manage student applications.
+            </p>
           </div>
 
           <div className="student-info">
@@ -114,6 +196,7 @@ function AdministratorDashboard() {
 
         {/* Overview */}
         <section className="dashboard-overview">
+
           <h2>Application Overview</h2>
 
           <div className="dashboard-cards">
@@ -124,7 +207,7 @@ function AdministratorDashboard() {
             </div>
 
             <div className="dashboard-card">
-              <h3>Pending</h3>
+              <h3>Awaiting Decision</h3>
               <p>{pending}</p>
             </div>
 
@@ -134,47 +217,79 @@ function AdministratorDashboard() {
             </div>
 
           </div>
+
         </section>
 
         {/* Applications Table */}
-        <section className="applications-section">
-          <h2>Student Applications</h2>
+        <section
+          id="applications"
+          className="applications-section"
+        >
 
-          <table>
-            <thead>
-              <tr>
-                <th>Application ID</th>
-                <th>Application Type</th>
-                <th>Submission Date</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
+          <h2>Forwarded Student Applications</h2>
 
-            <tbody>
-              {applications.length > 0 ? (
-                applications.map(application => (
-                  <tr key={application.id}>
+          {loading && (
+            <p>Loading applications...</p>
+          )}
 
-                    <td>
-                      <Link
-                        to={`/application-details/${application.id}`}
-                        className="application-link"
-                      >
-                        {application.id}
-                      </Link>
-                    </td>
+          {error && (
+            <p style={{ color: 'red' }} role="alert">
+              {error}
+            </p>
+          )}
 
-                    <td>
-                      {getApplicationType(application.type)}
-                    </td>
+          {actionMessage && (
+            <p style={{ color: 'green' }}>
+              {actionMessage}
+            </p>
+          )}
 
-                    <td>{application.submissionDate}</td>
+          {!loading && !error && (
 
-                    <td>{application.status}</td>
+            <table>
 
-                    <td>
-                      {['Submitted', 'Pending', 'Forwarded', 'Under Review'].includes(application.status) ? (
+              <thead>
+                <tr>
+                  <th>Application ID</th>
+                  <th>Student Name</th>
+                  <th>Application Type</th>
+                  <th>Submission Date</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+
+              <tbody>
+
+                {forwardedApplications.length > 0 ? (
+
+                  forwardedApplications.map(application => (
+
+                    <tr key={application.id}>
+
+                      <td>
+                        <Link
+                          to={`/application-details/${application.id}`}
+                          className="application-link"
+                        >
+                          {application.applicationNumber || application.id}
+                        </Link>
+                      </td>
+
+                      <td>{application.studentName}</td>
+
+                      <td>
+                        {getApplicationType(application.applicationType)}
+                      </td>
+
+                      <td>
+                        {formatDate(application.submissionDate)}
+                      </td>
+
+                      <td>{application.status}</td>
+
+                      <td>
+
                         <div style={{
                           display: 'flex',
                           gap: '6px',
@@ -183,33 +298,55 @@ function AdministratorDashboard() {
 
                           <button
                             className="primary-button"
+                            disabled={processingId === application.id}
                             onClick={() =>
                               updateApplicationStatus(
                                 application.id,
-                                'Completed'
+                                'Approved'
                               )
                             }
                           >
-                            Complete Request
+                            {processingId === application.id
+                              ? 'Processing...'
+                              : 'Approve'}
+                          </button>
+
+                          <button
+                            className="primary-button"
+                            disabled={processingId === application.id}
+                            onClick={() =>
+                              updateApplicationStatus(
+                                application.id,
+                                'Rejected'
+                              )
+                            }
+                          >
+                            Reject
                           </button>
 
                         </div>
-                      ) : (
-                        <span>Processed</span>
-                      )}
-                    </td>
 
+                      </td>
+
+                    </tr>
+
+                  ))
+
+                ) : (
+
+                  <tr>
+                    <td colSpan="6">
+                      No forwarded applications awaiting a decision.
+                    </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="5">
-                    No student applications available.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+
+                )}
+
+              </tbody>
+
+            </table>
+
+          )}
 
         </section>
 

@@ -1,47 +1,106 @@
+
+import { useState } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
 import '../App.css'
-import { useNavigate } from 'react-router-dom'
 
 function SubmitApplication() {
   const navigate = useNavigate()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
 
-  // Handle application submission
-  function handleSubmit(event) {
+  const faculties = [
+    'Faculty of Applied Mathematics and Cybernetics',
+    'Faculty of Biology',
+    'Faculty of Chemistry',
+    'Faculty of Ecology and Soil Science',
+    'Faculty of Geography',
+    'Faculty of Geology',
+    'Faculty of History',
+    'Faculty of International Relations and Economy',
+    'Faculty of Journalism',
+    'Faculty of Law',
+    'Faculty of Library Science and Information',
+    'Faculty of Mechanics and Mathematics',
+    'Faculty of Oriental Studies',
+    'Faculty of Philology',
+    'Faculty of Physics',
+    'Faculty of Social Science and Psychology'
+  ]
+
+  async function handleSubmit(event) {
     event.preventDefault()
+
+    setLoading(true)
+    setError('')
 
     const formData = new FormData(event.currentTarget)
 
-    const newApplication = {
-      id: `APP-${Date.now()}`,
-      type: formData.get('applicationType'),
-      subject: formData.get('subject'),
-      description: formData.get('description'),
-      documentName: formData.get('document')?.name || 'No document attached',
-      submissionDate: new Date().toLocaleDateString(),
-      status: 'Submitted'
-    }
-
-    // Get existing applications
-    const applications = JSON.parse(
-      localStorage.getItem('applications') || '[]'
+    const loggedInUser = JSON.parse(
+      localStorage.getItem('loggedInUser') || 'null'
     )
 
-    // Add the new application
-    applications.push(newApplication)
+    if (!loggedInUser) {
+      setError('Please log in before submitting an application.')
+      setLoading(false)
+      return
+    }
 
-    // Save applications in browser storage
-    localStorage.setItem('applications', JSON.stringify(applications))
+    const newApplication = {
+      studentName: loggedInUser.fullName,
+      applicationType: formData.get('applicationType'),
+      faculty: formData.get('faculty'),
+      subject: formData.get('subject'),
+      description: formData.get('description')
+    }
 
-    alert('Application submitted successfully!')
+    try {
+      const response = await fetch(
+        'http://localhost:8081/api/applications',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(newApplication)
+        }
+      )
 
-    // Return to Student Dashboard
-    navigate('/student-dashboard')
+      const responseText = await response.text()
+
+      let data
+
+      try {
+        data = JSON.parse(responseText)
+      } catch {
+        data = responseText
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data === 'string'
+            ? data
+            : data.message || 'Application submission failed.'
+        )
+      }
+
+      alert('Application submitted successfully!')
+
+      navigate('/student-dashboard')
+
+    } catch (err) {
+      setError(
+        err.message || 'Unable to connect to the server.'
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <div className="dashboard">
 
-      {/* Sidebar */}
       <aside className="sidebar">
+
         <div className="sidebar-brand">
           <h2>S.A.M.S.</h2>
           <p>Student Application Management System</p>
@@ -50,51 +109,77 @@ function SubmitApplication() {
         <div className="sidebar-divider"></div>
 
         <nav>
-          <a href="/student-dashboard">Dashboard</a>
-          <a href="/submit-application" className="active">Submit Application</a>
-          <a href="/student-dashboard#applications">My Applications</a>
-          <a href="/student-profile">My Profile</a>
+          <Link to="/student-dashboard">Dashboard</Link>
+
+          <Link
+            to="/submit-application"
+            className="active"
+          >
+            Submit Application
+          </Link>
+
+          <Link to="/student-dashboard#applications">
+            My Applications
+          </Link>
+
+          <Link to="/student-profile">
+            My Profile
+          </Link>
         </nav>
 
         <button
           className="logout-button"
-          onClick={() => navigate('/login')}
+          onClick={() => {
+            localStorage.removeItem('loggedInUser')
+            navigate('/login')
+          }}
         >
           Logout
         </button>
 
         <div className="university-logo-container">
+
           <div className="sidebar-divider"></div>
+
           <img
             src="/bsu-logo.png.png"
             alt="Baku State University Logo"
             className="university-logo"
           />
+
           <p>Baku State University</p>
+
           <div className="sidebar-divider"></div>
+
         </div>
+
       </aside>
 
-      {/* Main Content */}
       <main className="dashboard-content">
 
-        {/* Header */}
         <header className="dashboard-header">
           <div>
             <h1>Submit Application</h1>
-            <p>Complete the form below to submit a new application.</p>
+            <p>
+              Submit your request to the appropriate faculty.
+            </p>
           </div>
         </header>
 
-        {/* Application Form */}
         <section className="application-form-section">
+
           <h2>Application Details</h2>
 
-          <form className="application-form" onSubmit={handleSubmit}>
+          <form
+            className="application-form"
+            onSubmit={handleSubmit}
+          >
 
-            {/* Application Type */}
             <div className="form-group">
-              <label htmlFor="applicationType">Application Type</label>
+
+              <label htmlFor="applicationType">
+                Application Type
+              </label>
 
               <select
                 id="applicationType"
@@ -105,16 +190,61 @@ function SubmitApplication() {
                 <option value="" disabled>
                   Select application type
                 </option>
-                <option value="leave">Leave of Absence</option>
-                <option value="transcript">Academic Transcript</option>
-                <option value="certificate">Student Certificate</option>
-                <option value="other">Other Request</option>
+
+                <option value="leave">
+                  Leave of Absence
+                </option>
+
+                <option value="transcript">
+                  Academic Transcript
+                </option>
+
+                <option value="certificate">
+                  Student Certificate
+                </option>
+
+                <option value="other">
+                  Other Request
+                </option>
+
               </select>
+
             </div>
 
-            {/* Subject */}
             <div className="form-group">
-              <label htmlFor="subject">Subject</label>
+
+              <label htmlFor="faculty">
+                Select Your Faculty
+              </label>
+
+              <select
+                id="faculty"
+                name="faculty"
+                required
+                defaultValue=""
+              >
+                <option value="" disabled>
+                  Select your faculty
+                </option>
+
+                {faculties.map((faculty) => (
+                  <option
+                    key={faculty}
+                    value={faculty}
+                  >
+                    {faculty}
+                  </option>
+                ))}
+
+              </select>
+
+            </div>
+
+            <div className="form-group">
+
+              <label htmlFor="subject">
+                Subject
+              </label>
 
               <input
                 type="text"
@@ -123,24 +253,30 @@ function SubmitApplication() {
                 placeholder="Enter application subject"
                 required
               />
+
             </div>
 
-            {/* Description */}
             <div className="form-group">
-              <label htmlFor="description">Application Description</label>
+
+              <label htmlFor="description">
+                Application Description
+              </label>
 
               <textarea
                 id="description"
                 name="description"
                 rows="5"
-                placeholder="Explain the reason for your application"
+                placeholder="Explain the reason for your request"
                 required
               ></textarea>
+
             </div>
 
-            {/* Supporting Document */}
             <div className="form-group">
-              <label htmlFor="document">Supporting Document</label>
+
+              <label htmlFor="document">
+                Supporting Document
+              </label>
 
               <input
                 type="file"
@@ -149,18 +285,36 @@ function SubmitApplication() {
                 accept=".pdf,.doc,.docx"
               />
 
-              <small>Accepted formats: PDF, DOC, DOCX.</small>
+              <small>
+                Accepted formats: PDF, DOC, DOCX.
+                File upload will be connected to the backend
+                in a later development step.
+              </small>
+
             </div>
 
-            {/* Submit Button */}
-            <button type="submit" className="primary-button">
-              Submit Application
+            {error && (
+              <p style={{ color: 'red' }} role="alert">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={loading}
+            >
+              {loading
+                ? 'Submitting...'
+                : 'Submit Application'}
             </button>
 
           </form>
+
         </section>
 
       </main>
+
     </div>
   )
 }
