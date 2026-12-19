@@ -1,4 +1,5 @@
 
+import AdministratorDashboard from './pages/AdministratorDashboard'
 import FacultyDashboard from './pages/FacultyDashboard'
 import StudentProfile from './pages/StudentProfile'
 import ApplicationDetails from './pages/ApplicationDetails'
@@ -113,6 +114,8 @@ function App() {
       <Route path="/application-details/:id" element={<ApplicationDetails />} />
       <Route path="/student-profile" element={<StudentProfile />} />
       <Route path="/faculty-dashboard" element={<FacultyDashboard />} />
+      <Route path="/admin-dashboard"element={<AdministratorDashboard />}
+/>
     </Routes>
   )
 }
