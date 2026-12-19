@@ -14,15 +14,11 @@ function StudentDashboard() {
   const total = applications.length
 
   const pending = applications.filter(
-    app => !['Approved', 'Rejected', 'Completed'].includes(app.status)
+    app => app.status !== 'Completed'
   ).length
 
-  const approved = applications.filter(
-    app => app.status === 'Approved'
-  ).length
-
-  const rejected = applications.filter(
-    app => app.status === 'Rejected'
+  const completed = applications.filter(
+    app => app.status === 'Completed'
   ).length
 
   // Display readable application types
@@ -53,7 +49,7 @@ function StudentDashboard() {
 
         {/* Navigation */}
         <nav>
-          <Link to="/student-dashboard">Dashboard</Link>
+          <Link to="/student-dashboard" className="active">Dashboard</Link>
           <Link to="/submit-application">Submit Application</Link>
           <a href="#applications">My Applications</a>
           <Link to="/student-profile">My Profile</Link>
@@ -118,13 +114,8 @@ function StudentDashboard() {
             </div>
 
             <div className="dashboard-card">
-              <h3>Approved</h3>
-              <p>{approved}</p>
-            </div>
-
-            <div className="dashboard-card">
-              <h3>Rejected</h3>
-              <p>{rejected}</p>
+              <h3>Completed</h3>
+              <p>{completed}</p>
             </div>
 
           </div>

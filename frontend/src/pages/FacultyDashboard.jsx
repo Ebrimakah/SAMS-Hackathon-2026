@@ -70,7 +70,7 @@ function FacultyDashboard() {
         <div className="sidebar-divider"></div>
 
         <nav>
-          <Link to="/faculty-dashboard">Dashboard</Link>
+          <Link to="/faculty-dashboard" className="active">Dashboard</Link>
           <Link to="/faculty-dashboard">Applications</Link>
         </nav>
 

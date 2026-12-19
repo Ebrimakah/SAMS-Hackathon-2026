@@ -4,22 +4,36 @@ import { useNavigate, Link } from 'react-router-dom'
 import '../App.css'
 
 const defaultStudent = {
-  FullName: 'Student Name',
-  StudentId: 'BSU-2026-001',
-  Email: 'student@example.com',
-  Faculty: 'Faculty of Applied Mathematics and Cybernetics',
-  Department: 'Computer Science',
-  Programme: 'Bachelor of Science in Computer Science',
-  AccountType: 'Student'
+  fullName: 'Student Name',
+  studentId: 'BSU-2026-001',
+  email: 'student@example.com',
+  faculty: 'Faculty of Applied Mathematics and Cybernetics',
+  department: 'Computer Science',
+  programme: 'Bachelor of Science in Computer Science',
+  accountType: 'Student'
 }
 
 function StudentProfile() {
   const navigate = useNavigate()
 
   // Load saved profile or use default information
-  const [student, setStudent] = useState(() =>
-    JSON.parse(localStorage.getItem('studentProfile')) || defaultStudent
-  )
+  const [student, setStudent] = useState(() => {
+    const savedProfile = JSON.parse(
+      localStorage.getItem('studentProfile') || 'null'
+    )
+
+    if (!savedProfile) return defaultStudent
+
+    return {
+      fullName: savedProfile.fullName || savedProfile.FullName || defaultStudent.fullName,
+      studentId: savedProfile.studentId || savedProfile.StudentId || defaultStudent.studentId,
+      email: savedProfile.email || savedProfile.Email || defaultStudent.email,
+      faculty: savedProfile.faculty || savedProfile.Faculty || defaultStudent.faculty,
+      department: savedProfile.department || savedProfile.Department || defaultStudent.department,
+      programme: savedProfile.programme || savedProfile.Programme || defaultStudent.programme,
+      accountType: savedProfile.accountType || savedProfile.AccountType || defaultStudent.accountType
+    }
+  })
 
   const [editing, setEditing] = useState(false)
 

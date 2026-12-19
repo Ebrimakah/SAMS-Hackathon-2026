@@ -22,12 +22,8 @@ function AdministratorDashboard() {
       app.status === 'Under Review'
   ).length
 
-  const approved = applications.filter(
-    app => app.status === 'Approved'
-  ).length
-
-  const rejected = applications.filter(
-    app => app.status === 'Rejected'
+  const completed = applications.filter(
+    app => app.status === 'Completed'
   ).length
 
   // Update application status
@@ -74,7 +70,7 @@ function AdministratorDashboard() {
         <div className="sidebar-divider"></div>
 
         <nav>
-          <Link to="/admin-dashboard">Dashboard</Link>
+          <Link to="/admin-dashboard" className="active">Dashboard</Link>
           <Link to="/admin-dashboard">Applications</Link>
         </nav>
 
@@ -133,13 +129,8 @@ function AdministratorDashboard() {
             </div>
 
             <div className="dashboard-card">
-              <h3>Approved</h3>
-              <p>{approved}</p>
-            </div>
-
-            <div className="dashboard-card">
-              <h3>Rejected</h3>
-              <p>{rejected}</p>
+              <h3>Completed</h3>
+              <p>{completed}</p>
             </div>
 
           </div>
@@ -195,27 +186,11 @@ function AdministratorDashboard() {
                             onClick={() =>
                               updateApplicationStatus(
                                 application.id,
-                                'Approved'
+                                'Completed'
                               )
                             }
                           >
-                            Approve
-                          </button>
-
-                          <button
-                            className="primary-button"
-                            style={{
-                              backgroundColor: '#dc2626',
-                              borderColor: '#dc2626'
-                            }}
-                            onClick={() =>
-                              updateApplicationStatus(
-                                application.id,
-                                'Rejected'
-                              )
-                            }
-                          >
-                            Reject
+                            Complete Request
                           </button>
 
                         </div>

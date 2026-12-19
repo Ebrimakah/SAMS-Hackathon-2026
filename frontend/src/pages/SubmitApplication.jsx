@@ -42,15 +42,37 @@ function SubmitApplication() {
 
       {/* Sidebar */}
       <aside className="sidebar">
-        <h2>S.A.M.S.</h2>
+        <div className="sidebar-brand">
+          <h2>S.A.M.S.</h2>
+          <p>Student Application Management System</p>
+        </div>
+
+        <div className="sidebar-divider"></div>
 
         <nav>
           <a href="/student-dashboard">Dashboard</a>
-          <a href="/submit-application">Submit Application</a>
+          <a href="/submit-application" className="active">Submit Application</a>
           <a href="/student-dashboard#applications">My Applications</a>
+          <a href="/student-profile">My Profile</a>
         </nav>
 
-        <button className="logout-button">Logout</button>
+        <button
+          className="logout-button"
+          onClick={() => navigate('/login')}
+        >
+          Logout
+        </button>
+
+        <div className="university-logo-container">
+          <div className="sidebar-divider"></div>
+          <img
+            src="/bsu-logo.png.png"
+            alt="Baku State University Logo"
+            className="university-logo"
+          />
+          <p>Baku State University</p>
+          <div className="sidebar-divider"></div>
+        </div>
       </aside>
 
       {/* Main Content */}

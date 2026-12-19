@@ -23,12 +23,8 @@ function SuperAdminDashboard() {
     ['Submitted', 'Pending', 'Forwarded', 'Under Review'].includes(application.status)
   ).length
 
-  const approvedApplications = applications.filter(
-    application => application.status === 'Approved'
-  ).length
-
-  const rejectedApplications = applications.filter(
-    application => application.status === 'Rejected'
+  const completedApplications = applications.filter(
+    application => application.status === 'Completed'
   ).length
 
   // Logout
@@ -37,7 +33,7 @@ function SuperAdminDashboard() {
   }
 
   return (
-    <div className="dashboard-container">
+    <div className="dashboard">
 
       {/* SIDEBAR */}
       <aside className="sidebar">
@@ -86,7 +82,7 @@ function SuperAdminDashboard() {
       </aside>
 
       {/* MAIN CONTENT */}
-      <main className="dashboard-main">
+      <main className="dashboard-content">
 
         {/* HEADER */}
         <header className="dashboard-header">
@@ -95,39 +91,37 @@ function SuperAdminDashboard() {
             <p>Manage and monitor the entire S.A.M.S. platform.</p>
           </div>
 
-          <div className="admin-info">
-            <strong>Super Administrator</strong>
+          <div className="student-info">
+            <span>Super Administrator</span>
           </div>
         </header>
 
         {/* STATISTICS */}
-        <section className="dashboard-stats">
+        <section className="dashboard-overview">
 
-          <div className="stat-card">
-            <h3>Total Users</h3>
-            <p>{users.length}</p>
+          <h2>System Overview</h2>
+          <div className="dashboard-cards">
+
+            <div className="dashboard-card">
+              <h3>Total Users</h3>
+              <p>{users.length}</p>
+            </div>
+
+            <div className="dashboard-card">
+              <h3>Total Applications</h3>
+              <p>{totalApplications}</p>
+            </div>
+
+            <div className="dashboard-card">
+              <h3>Pending Applications</h3>
+              <p>{pendingApplications}</p>
+            </div>
+
+            <div className="dashboard-card">
+              <h3>Completed Applications</h3>
+              <p>{completedApplications}</p>
+            </div>
           </div>
-
-          <div className="stat-card">
-            <h3>Total Applications</h3>
-            <p>{totalApplications}</p>
-          </div>
-
-          <div className="stat-card">
-            <h3>Pending Applications</h3>
-            <p>{pendingApplications}</p>
-          </div>
-
-          <div className="stat-card">
-            <h3>Approved Applications</h3>
-            <p>{approvedApplications}</p>
-          </div>
-
-          <div className="stat-card">
-            <h3>Rejected Applications</h3>
-            <p>{rejectedApplications}</p>
-          </div>
-
         </section>
 
         {/* APPLICATION MONITORING */}
