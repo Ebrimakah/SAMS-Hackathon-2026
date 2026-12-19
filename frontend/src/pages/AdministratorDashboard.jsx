@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+import { apiRequest } from '../api'
 import '../App.css'
 
 function AdministratorDashboard() {
@@ -9,22 +10,10 @@ function AdministratorDashboard() {
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [actionMessage, setActionMessage] = useState('')
-  const [processingId, setProcessingId] = useState(null)
-
-  // Retrieve applications from Spring Boot backend
   useEffect(() => {
     async function fetchApplications() {
       try {
-        const response = await fetch(
-          'http://localhost:8081/api/applications'
-        )
-
-        if (!response.ok) {
-          throw new Error('Unable to retrieve applications.')
-        }
-
-        const data = await response.json()
+        const data = await apiRequest('/api/applications')
         setApplications(data)
 
       } catch (err) {
@@ -37,66 +26,20 @@ function AdministratorDashboard() {
     fetchApplications()
   }, [])
 
-  // Applications forwarded by Faculty Staff
   const forwardedApplications = applications.filter(
-    app => app.status === 'Forwarded'
+    app => app.forwardedToAdministration
   )
 
   // Calculate statistics
   const total = applications.length
 
-  const pending = forwardedApplications.length
-
-  const completed = applications.filter(
-    app =>
-      ['Approved', 'Rejected', 'Completed'].includes(app.status)
+  const pending = forwardedApplications.filter(
+    app => app.status !== 'Completed'
   ).length
 
-  // Approve or reject an application
-  async function updateApplicationStatus(id, newStatus) {
-    setProcessingId(id)
-    setError('')
-    setActionMessage('')
-
-    try {
-      const response = await fetch(
-        `http://localhost:8081/api/applications/${id}/status`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            status: newStatus
-          })
-        }
-      )
-
-      if (!response.ok) {
-        throw new Error(
-          `Unable to ${newStatus.toLowerCase()} this application.`
-        )
-      }
-
-      // Update the displayed application
-      setApplications(previousApplications =>
-        previousApplications.map(app =>
-          app.id === id
-            ? { ...app, status: newStatus }
-            : app
-        )
-      )
-
-      setActionMessage(
-        `Application ${id} has been ${newStatus.toLowerCase()} successfully!`
-      )
-
-    } catch (err) {
-      setError(err.message || 'Unable to connect to the server.')
-    } finally {
-      setProcessingId(null)
-    }
-  }
+  const completed = applications.filter(
+    app => app.status === 'Completed'
+  ).length
 
   // Display readable application types
   function getApplicationType(type) {
@@ -238,12 +181,6 @@ function AdministratorDashboard() {
             </p>
           )}
 
-          {actionMessage && (
-            <p style={{ color: 'green' }}>
-              {actionMessage}
-            </p>
-          )}
-
           {!loading && !error && (
 
             <table>
@@ -289,43 +226,12 @@ function AdministratorDashboard() {
                       <td>{application.status}</td>
 
                       <td>
-
-                        <div style={{
-                          display: 'flex',
-                          gap: '6px',
-                          flexWrap: 'wrap'
-                        }}>
-
-                          <button
-                            className="primary-button"
-                            disabled={processingId === application.id}
-                            onClick={() =>
-                              updateApplicationStatus(
-                                application.id,
-                                'Approved'
-                              )
-                            }
-                          >
-                            {processingId === application.id
-                              ? 'Processing...'
-                              : 'Approve'}
-                          </button>
-
-                          <button
-                            className="primary-button"
-                            disabled={processingId === application.id}
-                            onClick={() =>
-                              updateApplicationStatus(
-                                application.id,
-                                'Rejected'
-                              )
-                            }
-                          >
-                            Reject
-                          </button>
-
-                        </div>
-
+                        <Link
+                          to={`/application-details/${application.id}`}
+                          className="application-link"
+                        >
+                          Process request
+                        </Link>
                       </td>
 
                     </tr>

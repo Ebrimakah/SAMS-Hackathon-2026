@@ -1,10 +1,12 @@
 
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+import { apiRequest, getLoggedInUser } from '../api'
 import '../App.css'
 
 function SubmitApplication() {
   const navigate = useNavigate()
+  const loggedInUser = getLoggedInUser()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -35,53 +37,11 @@ function SubmitApplication() {
 
     const formData = new FormData(event.currentTarget)
 
-    const loggedInUser = JSON.parse(
-      localStorage.getItem('loggedInUser') || 'null'
-    )
-
-    if (!loggedInUser) {
-      setError('Please log in before submitting an application.')
-      setLoading(false)
-      return
-    }
-
-    const newApplication = {
-      studentName: loggedInUser.fullName,
-      applicationType: formData.get('applicationType'),
-      faculty: formData.get('faculty'),
-      subject: formData.get('subject'),
-      description: formData.get('description')
-    }
-
     try {
-      const response = await fetch(
-        'http://localhost:8081/api/applications',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(newApplication)
-        }
-      )
-
-      const responseText = await response.text()
-
-      let data
-
-      try {
-        data = JSON.parse(responseText)
-      } catch {
-        data = responseText
-      }
-
-      if (!response.ok) {
-        throw new Error(
-          typeof data === 'string'
-            ? data
-            : data.message || 'Application submission failed.'
-        )
-      }
+      await apiRequest('/api/applications', {
+        method: 'POST',
+        body: formData
+      })
 
       alert('Application submitted successfully!')
 
@@ -221,7 +181,7 @@ function SubmitApplication() {
                 id="faculty"
                 name="faculty"
                 required
-                defaultValue=""
+                defaultValue={loggedInUser?.faculty || ''}
               >
                 <option value="" disabled>
                   Select your faculty
@@ -281,14 +241,12 @@ function SubmitApplication() {
               <input
                 type="file"
                 id="document"
-                name="document"
+                name="supportingDocument"
                 accept=".pdf,.doc,.docx"
               />
 
               <small>
-                Accepted formats: PDF, DOC, DOCX.
-                File upload will be connected to the backend
-                in a later development step.
+                Accepted formats: PDF, DOC, DOCX. Maximum size: 10 MB.
               </small>
 
             </div>

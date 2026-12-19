@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { apiRequest, getLoggedInUser } from '../api'
 import '../App.css'
 
 function StudentDashboard() {
@@ -11,32 +12,14 @@ function StudentDashboard() {
   const [error, setError] = useState('')
 
   // Get logged-in user information
-  const loggedInUser = JSON.parse(
-    localStorage.getItem('loggedInUser') || 'null'
-  )
+  const loggedInUser = getLoggedInUser()
 
   // Fetch applications from Spring Boot backend
   useEffect(() => {
     async function fetchApplications() {
       try {
-        const response = await fetch(
-          'http://localhost:8081/api/applications'
-        )
-
-        if (!response.ok) {
-          throw new Error('Unable to retrieve applications.')
-        }
-
-        const data = await response.json()
-
-        // Display only applications belonging to this student
-        const studentApplications = data.filter(
-          application =>
-            application.studentName?.toLowerCase() ===
-            loggedInUser?.fullName?.toLowerCase()
-        )
-
-        setApplications(studentApplications)
+        const data = await apiRequest('/api/applications')
+        setApplications(data)
 
       } catch (err) {
         setError(err.message || 'Unable to connect to the server.')
@@ -46,21 +29,23 @@ function StudentDashboard() {
     }
 
     fetchApplications()
-  }, [loggedInUser?.fullName])
+  }, [])
 
   // Calculate application statistics
   const total = applications.length
 
-  const pending = applications.filter(
-    app =>
-      ['Submitted', 'Pending', 'Forwarded', 'Under Review']
-        .includes(app.status)
+  const submitted = applications.filter(app => app.status === 'Submitted').length
+
+  const underReview = applications.filter(
+    app => ['Under Review', 'Processing', 'Forwarded to Administration'].includes(app.status)
+  ).length
+
+  const awaitingInformation = applications.filter(
+    app => app.status === 'Awaiting Student Information'
   ).length
 
   const completed = applications.filter(
-    app =>
-      ['Approved', 'Rejected', 'Completed']
-        .includes(app.status)
+    app => app.status === 'Completed'
   ).length
 
   // Display readable application types
@@ -184,8 +169,18 @@ function StudentDashboard() {
             </div>
 
             <div className="dashboard-card">
-              <h3>Pending</h3>
-              <p>{pending}</p>
+              <h3>Submitted</h3>
+              <p>{submitted}</p>
+            </div>
+
+            <div className="dashboard-card">
+              <h3>Under Review / Processing</h3>
+              <p>{underReview}</p>
+            </div>
+
+            <div className="dashboard-card">
+              <h3>Awaiting Your Information</h3>
+              <p>{awaitingInformation}</p>
             </div>
 
             <div className="dashboard-card">

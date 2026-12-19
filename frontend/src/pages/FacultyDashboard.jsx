@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+import { apiRequest, getLoggedInUser } from '../api'
 import '../App.css'
 
 function FacultyDashboard() {
@@ -9,13 +10,7 @@ function FacultyDashboard() {
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [actionMessage, setActionMessage] = useState('')
-  const [forwardingId, setForwardingId] = useState(null)
-
-  // Get the logged-in faculty staff member
-  const loggedInUser = JSON.parse(
-    localStorage.getItem('loggedInUser') || 'null'
-  )
+  const loggedInUser = getLoggedInUser()
 
   const staffFaculty = loggedInUser?.faculty
 
@@ -31,15 +26,7 @@ function FacultyDashboard() {
       }
 
       try {
-        const response = await fetch(
-          `http://localhost:8081/api/applications/faculty/${encodeURIComponent(staffFaculty)}`
-        )
-
-        if (!response.ok) {
-          throw new Error('Unable to retrieve faculty applications.')
-        }
-
-        const data = await response.json()
+        const data = await apiRequest('/api/applications')
         setApplications(data)
 
       } catch (err) {
@@ -60,55 +47,12 @@ function FacultyDashboard() {
   ).length
 
   const forwarded = applications.filter(
-    app => app.status === 'Forwarded'
+    app => app.status === 'Forwarded to Administration'
   ).length
 
   const reviewed = applications.filter(
     app => app.status === 'Under Review'
   ).length
-
-  // Forward application to Administration
-  async function forwardApplication(id) {
-    setForwardingId(id)
-    setError('')
-    setActionMessage('')
-
-    try {
-      const response = await fetch(
-        `http://localhost:8081/api/applications/${id}/status`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            status: 'Forwarded'
-          })
-        }
-      )
-
-      if (!response.ok) {
-        throw new Error('Unable to forward this application.')
-      }
-
-      const updatedApplication = await response.json()
-
-      setApplications(previousApplications =>
-        previousApplications.map(app =>
-          app.id === id ? updatedApplication : app
-        )
-      )
-
-      setActionMessage(
-        `Application ${id} forwarded to Administration successfully!`
-      )
-
-    } catch (err) {
-      setError(err.message || 'Unable to connect to the server.')
-    } finally {
-      setForwardingId(null)
-    }
-  }
 
   // Display readable application types
   function getApplicationType(type) {
@@ -264,12 +208,6 @@ function FacultyDashboard() {
             </p>
           )}
 
-          {actionMessage && (
-            <p style={{ color: 'green' }}>
-              {actionMessage}
-            </p>
-          )}
-
           {!loading && !error && (
 
             <table>
@@ -315,33 +253,12 @@ function FacultyDashboard() {
                       <td>{application.status}</td>
 
                       <td>
-
-                        {['Submitted', 'Pending', 'Under Review'].includes(
-                          application.status
-                        ) ? (
-
-                          <button
-                            className="primary-button"
-                            onClick={() =>
-                              forwardApplication(application.id)
-                            }
-                            disabled={forwardingId === application.id}
-                          >
-                            {forwardingId === application.id
-                              ? 'Forwarding...'
-                              : 'Forward to Administration'}
-                          </button>
-
-                        ) : (
-
-                          <span>
-                            {application.status === 'Forwarded'
-                              ? 'Forwarded'
-                              : 'Processed'}
-                          </span>
-
-                        )}
-
+                        <Link
+                          to={`/application-details/${application.id}`}
+                          className="application-link"
+                        >
+                          Review request
+                        </Link>
                       </td>
 
                     </tr>

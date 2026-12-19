@@ -85,7 +85,10 @@ function StudentProfile() {
 
         <button
           className="logout-button"
-          onClick={() => navigate('/login')}
+          onClick={() => {
+            localStorage.removeItem('loggedInUser')
+            navigate('/login')
+          }}
         >
           Logout
         </button>

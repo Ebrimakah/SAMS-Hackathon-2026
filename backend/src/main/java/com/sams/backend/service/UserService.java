@@ -1,88 +1,212 @@
-
 package com.sams.backend.service;
 
+import com.sams.backend.dto.ManagedUserRequest;
+import com.sams.backend.dto.UserRegistrationRequest;
+import com.sams.backend.dto.UserUpdateRequest;
 import com.sams.backend.model.User;
 import com.sams.backend.repository.UserRepository;
-
+import com.sams.backend.security.UserRole;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.Locale;
 
 @Service
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    private final BCryptPasswordEncoder passwordEncoder =
-            new BCryptPasswordEncoder();
-
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
-    // Register a new user
-    public User registerUser(User user) {
+    @Transactional
+    public User registerStudent(UserRegistrationRequest request) {
+        String email = normalizeEmail(request.getEmail());
+        ensureEmailAvailable(email);
 
-        if (user.getEmail() == null || user.getEmail().isBlank()
-                || user.getPassword() == null || user.getPassword().isBlank()) {
-            throw new IllegalArgumentException(
-                    "Email and password are required."
-            );
-        }
-
-        if (userRepository.existsByEmail(user.getEmail())) {
-            throw new IllegalArgumentException(
-                    "Email is already registered."
-            );
-        }
-
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
-
+        User user = new User();
+        user.setFullName(request.getFullName().trim());
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setRole(UserRole.STUDENT.name());
+        user.setActive(true);
         return userRepository.save(user);
     }
 
-    // Login and verify password
-    public Optional<User> loginUser(String email, String password) {
-
-        Optional<User> userOptional = userRepository.findByEmail(email);
-
-        if (userOptional.isEmpty()) {
-            return Optional.empty();
-        }
-
-        User user = userOptional.get();
-
-        // Only accept BCrypt-hashed passwords
-        if (!user.getPassword().startsWith("$2")) {
-            return Optional.empty();
-        }
-
-        if (passwordEncoder.matches(password, user.getPassword())) {
-            return Optional.of(user);
-        }
-
-        return Optional.empty();
+    @Transactional
+    public void bootstrapSuperAdmin(String fullName, String email, String rawPassword) {
+        if (countActiveUsersWithRole(UserRole.SUPER_ADMIN) > 0) return;
+        String normalizedEmail = normalizeEmail(email);
+        ensureEmailAvailable(normalizedEmail);
+        User user = new User();
+        user.setFullName(fullName == null || fullName.isBlank()
+                ? "System Administrator" : fullName.trim());
+        user.setEmail(normalizedEmail);
+        user.setPassword(passwordEncoder.encode(rawPassword));
+        user.setRole(UserRole.SUPER_ADMIN.name());
+        user.setActive(true);
+        userRepository.save(user);
     }
 
-    // Get all users
+    public User authenticate(String email, String rawPassword) {
+        User user = userRepository.findByEmailIgnoreCase(normalizeEmail(email))
+                .filter(User::isActive)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "Invalid email or password."));
+
+        if (user.getPassword() == null
+                || !user.getPassword().startsWith("$2")
+                || !passwordEncoder.matches(rawPassword, user.getPassword())) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Invalid email or password.");
+        }
+
+        user.setRole(UserRole.from(user.getRole()).name());
+        return user;
+    }
+
+    public User requireActiveUser(String email) {
+        return userRepository.findByEmailIgnoreCase(normalizeEmail(email))
+                .filter(User::isActive)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "The account is inactive or no longer exists."));
+    }
+
+    public User requireRole(String email, UserRole expectedRole) {
+        User user = requireActiveUser(email);
+        UserRole actualRole;
+        try {
+            actualRole = UserRole.from(user.getRole());
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account has an unsupported role.");
+        }
+        if (actualRole != expectedRole) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account does not have permission.");
+        }
+        return user;
+    }
+
     public List<User> getAllUsers() {
         return userRepository.findAll();
     }
 
-    // Get one user by ID
-    public Optional<User> getUserById(Long id) {
-        return userRepository.findById(id);
+    public User getUser(Long id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "User not found."));
     }
 
-    // Find user by email
-    public Optional<User> getUserByEmail(String email) {
-        return userRepository.findByEmail(email);
+    @Transactional
+    public User createManagedUser(ManagedUserRequest request) {
+        String email = normalizeEmail(request.getEmail());
+        ensureEmailAvailable(email);
+        if (request.getPassword() == null || request.getPassword().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "A password is required for a new account.");
+        }
+
+        User user = new User();
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setActive(true);
+        applyUserFields(user, request.getFullName(), request.getRole(),
+                request.getFaculty(), request.getDepartment());
+        return userRepository.save(user);
     }
 
-    // Delete a user
-    public void deleteUser(Long id) {
-        userRepository.deleteById(id);
+    @Transactional
+    public User updateManagedUser(Long id, UserUpdateRequest request) {
+        User user = getUser(id);
+        UserRole requestedRole;
+        try {
+            requestedRole = UserRole.from(request.getRole());
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown user role.");
+        }
+        if (user.isActive()
+                && UserRole.from(user.getRole()) == UserRole.SUPER_ADMIN
+                && requestedRole != UserRole.SUPER_ADMIN
+                && countActiveUsersWithRole(UserRole.SUPER_ADMIN) <= 1) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "The final active super-administrator cannot be demoted.");
+        }
+        applyUserFields(user, request.getFullName(), request.getRole(),
+                request.getFaculty(), request.getDepartment());
+        if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            user.setPassword(passwordEncoder.encode(request.getPassword()));
+        }
+        return userRepository.save(user);
+    }
+
+    @Transactional
+    public User setActive(Long id, boolean active) {
+        User user = getUser(id);
+        if (!active && user.isActive()
+                && UserRole.from(user.getRole()) == UserRole.SUPER_ADMIN
+                && countActiveUsersWithRole(UserRole.SUPER_ADMIN) <= 1) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "The final active super-administrator cannot be deactivated.");
+        }
+        user.setActive(active);
+        return userRepository.save(user);
+    }
+
+    private void applyUserFields(
+            User user, String fullName, String role, String faculty, String department) {
+        UserRole normalizedRole;
+        try {
+            normalizedRole = UserRole.from(role);
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown user role.");
+        }
+
+        if (normalizedRole == UserRole.FACULTY_STAFF
+                && (faculty == null || faculty.isBlank())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Faculty Staff accounts require an assigned faculty.");
+        }
+
+        user.setFullName(fullName.trim());
+        user.setRole(normalizedRole.name());
+        user.setFaculty(blankToNull(faculty));
+        user.setDepartment(blankToNull(department));
+    }
+
+    private void ensureEmailAvailable(String email) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Email is already registered.");
+        }
+
+        private long countActiveUsersWithRole(UserRole expectedRole) {
+            return userRepository.findAll().stream()
+                    .filter(User::isActive)
+                    .filter(user -> {
+                        try {
+                            return UserRole.from(user.getRole()) == expectedRole;
+                        } catch (IllegalArgumentException exception) {
+                            return false;
+                        }
+                    })
+                    .count();
+        }
+    }
+
+    private static String normalizeEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is required.");
+        }
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

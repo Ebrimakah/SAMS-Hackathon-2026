@@ -10,7 +10,14 @@ import java.util.List;
 @Repository
 public interface ApplicationRepository extends JpaRepository<Application, Long> {
 
-    // Find applications belonging to a particular faculty
-    List<Application> findByFaculty(String faculty);
+    List<Application> findByStudentEmailIgnoreCaseOrderBySubmissionDateDesc(String studentEmail);
+
+    List<Application> findByFacultyIgnoreCaseOrderBySubmissionDateDesc(String faculty);
+
+    List<Application> findByForwardedToAdministrationTrueOrderBySubmissionDateDesc();
+
+    List<Application> findAllByOrderBySubmissionDateDesc();
+
+    List<Application> findByStatusIn(List<String> statuses);
 
 }

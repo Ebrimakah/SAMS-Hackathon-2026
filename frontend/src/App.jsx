@@ -7,8 +7,27 @@ import ApplicationDetails from './pages/ApplicationDetails'
 import SubmitApplication from './pages/SubmitApplication'
 import StudentDashboard from './pages/StudentDashboard'
 import Login from './pages/Login'
-import { Routes, Route, Link } from 'react-router-dom'
+import { Routes, Route, Link, Navigate } from 'react-router-dom'
+import { getLoggedInUser, normalizeRole } from './api'
 import './App.css'
+
+function ProtectedRoute({ roles, children }) {
+  const user = getLoggedInUser()
+  if (!user?.accessToken) return <Navigate to="/login" replace />
+
+  const role = normalizeRole(user.role)
+  if (roles && !roles.includes(role)) {
+    const destinations = {
+      STUDENT: '/student-dashboard',
+      FACULTY_STAFF: '/faculty-dashboard',
+      ADMINISTRATOR: '/admin-dashboard',
+      SUPER_ADMIN: '/super-admin-dashboard'
+    }
+    return <Navigate to={destinations[role] || '/login'} replace />
+  }
+
+  return children
+}
 
 function Home() {
   return (
@@ -110,13 +129,13 @@ function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/student-dashboard" element={<StudentDashboard />} />
-      <Route path="/submit-application" element={<SubmitApplication />} />
-      <Route path="/application-details/:id" element={<ApplicationDetails />} />
-      <Route path="/student-profile" element={<StudentProfile />} />
-      <Route path="/faculty-dashboard" element={<FacultyDashboard />} />
-      <Route path="/admin-dashboard" element={<AdministratorDashboard />} />
-      <Route path="/super-admin-dashboard" element={<SuperAdminDashboard />} />
+      <Route path="/student-dashboard" element={<ProtectedRoute roles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
+      <Route path="/submit-application" element={<ProtectedRoute roles={['STUDENT']}><SubmitApplication /></ProtectedRoute>} />
+      <Route path="/application-details/:id" element={<ProtectedRoute><ApplicationDetails /></ProtectedRoute>} />
+      <Route path="/student-profile" element={<ProtectedRoute roles={['STUDENT']}><StudentProfile /></ProtectedRoute>} />
+      <Route path="/faculty-dashboard" element={<ProtectedRoute roles={['FACULTY_STAFF']}><FacultyDashboard /></ProtectedRoute>} />
+      <Route path="/admin-dashboard" element={<ProtectedRoute roles={['ADMINISTRATOR']}><AdministratorDashboard /></ProtectedRoute>} />
+      <Route path="/super-admin-dashboard" element={<ProtectedRoute roles={['SUPER_ADMIN']}><SuperAdminDashboard /></ProtectedRoute>} />
     </Routes>
   )
 }

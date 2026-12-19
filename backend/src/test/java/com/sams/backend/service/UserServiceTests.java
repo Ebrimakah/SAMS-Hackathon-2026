@@ -1,0 +1,33 @@
+package com.sams.backend.service;
+
+import com.sams.backend.dto.UserRegistrationRequest;
+import com.sams.backend.model.User;
+import com.sams.backend.repository.UserRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class UserServiceTests {
+
+    @Test
+    void publicRegistrationAlwaysCreatesAnActiveStudentWithHashedPassword() {
+        UserRepository repository = mock(UserRepository.class);
+        UserService service = new UserService(repository, new BCryptPasswordEncoder());
+        when(repository.existsByEmailIgnoreCase("student@bsu.edu")).thenReturn(false);
+        when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        UserRegistrationRequest request = new UserRegistrationRequest();
+        request.setFullName("Student Name");
+        request.setEmail(" Student@BSU.edu ");
+        request.setPassword("strong-password");
+
+        User created = service.registerStudent(request);
+
+        assertEquals("STUDENT", created.getRole());
+        assertEquals("student@bsu.edu", created.getEmail());
+        assertTrue(created.isActive());
+        assertNotEquals("strong-password", created.getPassword());
+        assertTrue(new BCryptPasswordEncoder().matches("strong-password", created.getPassword()));
+    }
+}

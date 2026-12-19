@@ -1,11 +1,17 @@
 
 package com.sams.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "applications")
+@Table(name = "applications", indexes = {
+        @Index(name = "idx_applications_student_email", columnList = "student_email"),
+        @Index(name = "idx_applications_faculty", columnList = "faculty"),
+        @Index(name = "idx_applications_forwarded", columnList = "forwarded_to_administration")
+})
 public class Application {
 
     @Id
@@ -16,9 +22,11 @@ public class Application {
 
     private String studentName;
 
+    @Column(name = "student_email")
+    private String studentEmail;
+
     private String applicationType;
 
-    // Faculty selected by the student
     private String faculty;
 
     private String subject;
@@ -28,9 +36,49 @@ public class Application {
 
     private String status = "Submitted";
 
+    @Column(length = 4000)
+    private String feedback;
+
+    @Column(length = 2000)
+    private String forwardingReason;
+
+    @Column(name = "forwarded_to_administration", nullable = false, columnDefinition = "boolean default false")
+    private boolean forwardedToAdministration;
+
+    private String assignedStaffEmail;
+
+    private String assignedAdministratorEmail;
+
+    @Column(length = 2000)
+    private String studentAdditionalInformation;
+
+    private String statusBeforeAwaitingInformation;
+
+    private String supportingDocumentKey;
+
+    private String supportingDocumentName;
+
+    private String completedDocumentKey;
+
+    private String completedDocumentName;
+
     private LocalDateTime submissionDate = LocalDateTime.now();
 
+    private LocalDateTime lastUpdated = LocalDateTime.now();
+
     public Application() {
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+        if (submissionDate == null) submissionDate = now;
+        lastUpdated = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        lastUpdated = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -55,6 +103,14 @@ public class Application {
 
     public void setStudentName(String studentName) {
         this.studentName = studentName;
+    }
+
+    public String getStudentEmail() {
+        return studentEmail;
+    }
+
+    public void setStudentEmail(String studentEmail) {
+        this.studentEmail = studentEmail;
     }
 
     public String getApplicationType() {
@@ -103,5 +159,114 @@ public class Application {
 
     public void setSubmissionDate(LocalDateTime submissionDate) {
         this.submissionDate = submissionDate;
+    }
+
+    public String getFeedback() {
+        return feedback;
+    }
+
+    public void setFeedback(String feedback) {
+        this.feedback = feedback;
+    }
+
+    public String getForwardingReason() {
+        return forwardingReason;
+    }
+
+    public void setForwardingReason(String forwardingReason) {
+        this.forwardingReason = forwardingReason;
+    }
+
+    public boolean isForwardedToAdministration() {
+        return forwardedToAdministration;
+    }
+
+    public void setForwardedToAdministration(boolean forwardedToAdministration) {
+        this.forwardedToAdministration = forwardedToAdministration;
+    }
+
+    public String getAssignedStaffEmail() {
+        return assignedStaffEmail;
+    }
+
+    public void setAssignedStaffEmail(String assignedStaffEmail) {
+        this.assignedStaffEmail = assignedStaffEmail;
+    }
+
+    public String getAssignedAdministratorEmail() {
+        return assignedAdministratorEmail;
+    }
+
+    public void setAssignedAdministratorEmail(String assignedAdministratorEmail) {
+        this.assignedAdministratorEmail = assignedAdministratorEmail;
+    }
+
+    public String getStudentAdditionalInformation() {
+        return studentAdditionalInformation;
+    }
+
+    public void setStudentAdditionalInformation(String studentAdditionalInformation) {
+        this.studentAdditionalInformation = studentAdditionalInformation;
+    }
+
+    @JsonIgnore
+    public String getStatusBeforeAwaitingInformation() {
+        return statusBeforeAwaitingInformation;
+    }
+
+    public void setStatusBeforeAwaitingInformation(String statusBeforeAwaitingInformation) {
+        this.statusBeforeAwaitingInformation = statusBeforeAwaitingInformation;
+    }
+
+    @JsonIgnore
+    public String getSupportingDocumentKey() {
+        return supportingDocumentKey;
+    }
+
+    public void setSupportingDocumentKey(String supportingDocumentKey) {
+        this.supportingDocumentKey = supportingDocumentKey;
+    }
+
+    public String getSupportingDocumentName() {
+        return supportingDocumentName;
+    }
+
+    public void setSupportingDocumentName(String supportingDocumentName) {
+        this.supportingDocumentName = supportingDocumentName;
+    }
+
+    @JsonIgnore
+    public String getCompletedDocumentKey() {
+        return completedDocumentKey;
+    }
+
+    public void setCompletedDocumentKey(String completedDocumentKey) {
+        this.completedDocumentKey = completedDocumentKey;
+    }
+
+    public String getCompletedDocumentName() {
+        return completedDocumentName;
+    }
+
+    public void setCompletedDocumentName(String completedDocumentName) {
+        this.completedDocumentName = completedDocumentName;
+    }
+
+    @JsonProperty("hasSupportingDocument")
+    public boolean hasSupportingDocument() {
+        return supportingDocumentKey != null;
+    }
+
+    @JsonProperty("hasCompletedDocument")
+    public boolean hasCompletedDocument() {
+        return completedDocumentKey != null;
+    }
+
+    public LocalDateTime getLastUpdated() {
+        return lastUpdated;
+    }
+
+    public void setLastUpdated(LocalDateTime lastUpdated) {
+        this.lastUpdated = lastUpdated;
     }
 }

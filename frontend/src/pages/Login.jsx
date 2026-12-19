@@ -1,6 +1,7 @@
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { apiRequest, normalizeRole } from '../api'
 import '../App.css'
 
 function Login() {
@@ -18,57 +19,20 @@ function Login() {
     setLoading(true)
 
     try {
-      // Send login details to Spring Boot backend
-      const response = await fetch(
-        'http://localhost:8081/api/users/login',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            email: email.trim(),
-            password
-          })
-        }
-      )
+      const data = await apiRequest('/api/users/login', {
+        method: 'POST',
+        body: { email: email.trim(), password },
+        auth: false
+      })
 
-      // Read backend response
-      const responseText = await response.text()
-
-      let data
-
-      // Handle JSON and plain-text responses
-      try {
-        data = JSON.parse(responseText)
-      } catch {
-        data = responseText
-      }
-
-      // Check login result
-      if (!response.ok) {
-        throw new Error(
-          typeof data === 'string'
-            ? data
-            : data.message || 'Invalid email or password.'
-        )
-      }
-
-      // Get user role
-      const role = data.role
-        ?.toUpperCase()
-        .replace(/[\s-]/g, '_')
+      const role = normalizeRole(data.role)
 
       // Dashboard destinations
       const destinations = {
         STUDENT: '/student-dashboard',
-        FACULTY: '/faculty-dashboard',
         FACULTY_STAFF: '/faculty-dashboard',
-        ADMIN: '/admin-dashboard',
         ADMINISTRATOR: '/admin-dashboard',
-        SUPERADMIN: '/super-admin-dashboard',
         SUPER_ADMIN: '/super-admin-dashboard',
-        SUPER_ADMINISTRATOR: '/super-admin-dashboard'
       }
 
       const destination = destinations[role]
@@ -78,7 +42,6 @@ function Login() {
         throw new Error('Your account has an unrecognised role.')
       }
 
-      // Save logged-in user information
       localStorage.setItem(
         'loggedInUser',
         JSON.stringify(data)

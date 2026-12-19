@@ -10,6 +10,7 @@ public class LoginResponse {
     private String faculty;
     private String department;
     private String message;
+    private String accessToken;
 
     public LoginResponse() {
     }
@@ -21,7 +22,8 @@ public class LoginResponse {
             String role,
             String faculty,
             String department,
-            String message) {
+            String message,
+            String accessToken) {
 
         this.id = id;
         this.fullName = fullName;
@@ -30,6 +32,7 @@ public class LoginResponse {
         this.faculty = faculty;
         this.department = department;
         this.message = message;
+        this.accessToken = accessToken;
     }
 
     public Long getId() {
@@ -86,5 +89,13 @@ public class LoginResponse {
 
     public void setMessage(String message) {
         this.message = message;
+    }
+
+    public String getAccessToken() {
+        return accessToken;
+    }
+
+    public void setAccessToken(String accessToken) {
+        this.accessToken = accessToken;
     }
 }

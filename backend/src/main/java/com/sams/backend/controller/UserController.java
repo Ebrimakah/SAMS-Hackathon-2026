@@ -1,115 +1,103 @@
-
 package com.sams.backend.controller;
 
-import com.sams.backend.dto.LoginRequest;
-import com.sams.backend.dto.LoginResponse;
+import com.sams.backend.dto.*;
 import com.sams.backend.model.User;
+import com.sams.backend.security.JwtTokenService;
+import com.sams.backend.security.UserRole;
 import com.sams.backend.service.UserService;
-
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/users")
-@CrossOrigin(origins = "http://localhost:5173")
 public class UserController {
 
     private final UserService userService;
+    private final JwtTokenService jwtTokenService;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, JwtTokenService jwtTokenService) {
         this.userService = userService;
+        this.jwtTokenService = jwtTokenService;
     }
 
-    // Register a new user
     @PostMapping
-    public ResponseEntity<?> registerUser(@RequestBody User user) {
-        try {
-            User savedUser = userService.registerUser(user);
-
-            return new ResponseEntity<>(
-                    savedUser,
-                    HttpStatus.CREATED
-            );
-
-        } catch (IllegalArgumentException exception) {
-            return ResponseEntity
-                    .badRequest()
-                    .body(exception.getMessage());
-        }
+    public ResponseEntity<UserResponse> registerStudent(
+            @Valid @RequestBody UserRegistrationRequest request) {
+        User user = userService.registerStudent(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
     }
 
-    // User login
     @PostMapping("/login")
-    public ResponseEntity<?> loginUser(
-            @RequestBody LoginRequest request) {
-
-        if (request.getEmail() == null ||
-                request.getPassword() == null) {
-
-            return ResponseEntity
-                    .badRequest()
-                    .body("Email and password are required.");
-        }
-
-        Optional<User> userOptional = userService.loginUser(
-                request.getEmail(),
-                request.getPassword()
-        );
-
-        if (userOptional.isEmpty()) {
-            return ResponseEntity
-                    .status(HttpStatus.UNAUTHORIZED)
-                    .body("Invalid email or password.");
-        }
-
-        User user = userOptional.get();
-
-        LoginResponse response = new LoginResponse(
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+        User user = userService.authenticate(request.getEmail(), request.getPassword());
+        return new LoginResponse(
                 user.getId(),
                 user.getFullName(),
                 user.getEmail(),
                 user.getRole(),
                 user.getFaculty(),
                 user.getDepartment(),
-                "Login successful"
+                "Login successful",
+                jwtTokenService.issue(user)
         );
-
-        return ResponseEntity.ok(response);
     }
 
-    // Get all users
+    @GetMapping("/me")
+    public UserResponse currentUser(@AuthenticationPrincipal Jwt jwt) {
+        return UserResponse.from(userService.requireActiveUser(jwt.getSubject()));
+    }
+
     @GetMapping
-    public ResponseEntity<List<User>> getAllUsers() {
-        return ResponseEntity.ok(
-                userService.getAllUsers()
-        );
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public List<UserResponse> getAllUsers(@AuthenticationPrincipal Jwt jwt) {
+        userService.requireRole(jwt.getSubject(), UserRole.SUPER_ADMIN);
+        return userService.getAllUsers().stream().map(UserResponse::from).toList();
     }
 
-    // Get one user by ID
-    @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(
-            @PathVariable Long id) {
-
-        return userService.getUserById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    @PostMapping("/managed")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<UserResponse> createManagedUser(
+            @Valid @RequestBody ManagedUserRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        userService.requireRole(jwt.getSubject(), UserRole.SUPER_ADMIN);
+        User user = userService.createManagedUser(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
     }
 
-    // Delete a user
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public UserResponse updateManagedUser(
+            @PathVariable Long id,
+            @Valid @RequestBody UserUpdateRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        userService.requireRole(jwt.getSubject(), UserRole.SUPER_ADMIN);
+        return UserResponse.from(userService.updateManagedUser(id, request));
+    }
+
+    @PatchMapping("/{id}/active")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public UserResponse setActive(
+            @PathVariable Long id,
+            @RequestParam boolean active,
+            @AuthenticationPrincipal Jwt jwt) {
+        userService.requireRole(jwt.getSubject(), UserRole.SUPER_ADMIN);
+        return UserResponse.from(userService.setActive(id, active));
+    }
+
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteUser(
-            @PathVariable Long id) {
-
-        if (userService.getUserById(id).isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        userService.deleteUser(id);
-
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Void> deactivate(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
+        userService.requireRole(jwt.getSubject(), UserRole.SUPER_ADMIN);
+        userService.setActive(id, false);
         return ResponseEntity.noContent().build();
     }
 }
