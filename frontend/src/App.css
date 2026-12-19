@@ -1,5 +1,21 @@
 
-/* Navigation */
+/* ========================================
+   GLOBAL THEME
+======================================== */
+
+:root {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --primary: #1e3a8a;
+  --text: #1f2937;
+  --muted: #4b5563;
+  --border: #e5e7eb;
+}
+
+/* ========================================
+   NAVIGATION
+======================================== */
+
 .navbar {
   display: flex;
   align-items: center;
@@ -15,18 +31,31 @@
   color: #ffffff;
 }
 
-.nav-links a {
-  color: #ffffff;
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  list-style: none;
 }
 
-/* Buttons */
+.nav-links a {
+  color: #ffffff;
+  text-decoration: none;
+}
+
+/* ========================================
+   BUTTONS
+======================================== */
+
 .primary-button {
+  display: inline-block;
   background: var(--primary);
   color: #ffffff;
   border: 1px solid var(--primary);
   padding: 12px 25px;
   border-radius: 5px;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -34,7 +63,19 @@
   background: #294b9b;
 }
 
-/* Hero section */
+.secondary-button {
+  padding: 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: white;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* ========================================
+   HERO SECTION
+======================================== */
+
 .hero-section {
   background: var(--surface);
   color: var(--text);
@@ -46,7 +87,15 @@
   color: var(--primary);
 }
 
-/* General sections */
+.hero-section p {
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+/* ========================================
+   GENERAL SECTIONS
+======================================== */
+
 .features {
   padding: 65px 7%;
   text-align: center;
@@ -62,7 +111,17 @@
   color: var(--muted);
 }
 
-/* Feature cards */
+/* ========================================
+   FEATURE CARDS
+======================================== */
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  margin-top: 30px;
+}
+
 .feature-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -70,7 +129,10 @@
   padding: 28px 22px;
 }
 
-/* Footer */
+/* ========================================
+   FOOTER
+======================================== */
+
 footer {
   background: var(--primary);
   color: #ffffff;
@@ -78,72 +140,10 @@ footer {
   text-align: center;
 }
 
-/* Tablet screens */
-@media (max-width: 768px) {
-  .navbar {
-    flex-wrap: wrap;
-    gap: 18px;
-    padding: 18px 5%;
-  }
+/* ========================================
+   LOGIN PAGE
+======================================== */
 
-  .nav-links {
-    gap: 15px;
-    flex-wrap: wrap;
-  }
-
-  .hero-section {
-    padding: 75px 5%;
-  }
-
-  .hero-section h1 {
-    font-size: 32px;
-  }
-
-  .features {
-    padding: 50px 5%;
-  }
-
-  .feature-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-/* Mobile screens */
-@media (max-width: 480px) {
-  .navbar {
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .nav-links {
-    flex-direction: column;
-    align-items: center;
-    padding: 0;
-    margin: 0;
-  }
-
-  .hero-section {
-    padding: 55px 5%;
-  }
-
-  .hero-section h1 {
-    font-size: 26px;
-  }
-
-  .hero-section p {
-    font-size: 15px;
-  }
-
-  .feature-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .feature-card {
-    padding: 22px 18px;
-  }
-}
-
-/* Login page */
 .login-page {
   min-height: 100vh;
   display: flex;
@@ -200,26 +200,6 @@ footer {
   border-color: var(--primary);
 }
 
-.login-button {
-  width: 100%;
-  margin-top: 10px;
-}
-
-.back-home {
-  display: block;
-  text-align: center;
-  margin-top: 25px;
-  color: var(--primary);
-  font-weight: 600;
-}
-
-@media (max-width: 480px) {
-  .login-card {
-    padding: 30px 22px;
-  }
-}
-
-/* Login dropdown */
 .form-group select {
   width: 100%;
   padding: 13px;
@@ -235,14 +215,34 @@ footer {
   border-color: var(--primary);
 }
 
-/* Dashboard */
-.dashboard {
+.login-button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.back-home {
+  display: block;
+  text-align: center;
+  margin-top: 25px;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* ========================================
+   DASHBOARD GENERAL LAYOUT
+======================================== */
+
+.dashboard,
+.dashboard-container {
   display: flex;
   min-height: 100vh;
   background: var(--bg);
 }
 
-/* Sidebar */
+/* ========================================
+   SIDEBAR
+======================================== */
+
 .sidebar {
   width: 250px;
   min-height: 100vh;
@@ -254,7 +254,6 @@ footer {
   flex-shrink: 0;
 }
 
-/* Sidebar Branding */
 .sidebar-brand {
   text-align: center;
   padding: 20px 10px;
@@ -265,7 +264,7 @@ footer {
   color: #ffffff;
   text-align: center;
   font-size: 25px;
-  margin-bottom: 8px;
+  margin: 0 0 8px;
 }
 
 .sidebar-brand p {
@@ -282,7 +281,8 @@ footer {
   margin: 0 0 15px;
 }
 
-/* White separator lines */
+/* Sidebar divider */
+
 .sidebar-divider {
   width: 100%;
   height: 1px;
@@ -292,6 +292,7 @@ footer {
 }
 
 /* Sidebar navigation */
+
 .sidebar nav {
   display: flex;
   flex-direction: column;
@@ -306,11 +307,13 @@ footer {
   text-decoration: none;
 }
 
-.sidebar nav a:hover {
+.sidebar nav a:hover,
+.sidebar nav a.active {
   background: rgba(255, 255, 255, 0.15);
 }
 
 /* Logout button */
+
 .logout-button {
   margin-top: 25px;
   padding: 12px;
@@ -322,7 +325,8 @@ footer {
   font-weight: 600;
 }
 
-/* University logo at bottom */
+/* University logo */
+
 .university-logo-container {
   margin-top: auto;
   padding: 15px 10px 10px;
@@ -344,8 +348,12 @@ footer {
   margin: 8px 0;
 }
 
-/* Main content */
-.dashboard-content {
+/* ========================================
+   DASHBOARD MAIN CONTENT
+======================================== */
+
+.dashboard-content,
+.dashboard-main {
   flex: 1;
   padding: 35px;
   min-width: 0;
@@ -368,7 +376,8 @@ footer {
   color: var(--muted);
 }
 
-.student-info {
+.student-info,
+.admin-info {
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 12px 20px;
@@ -377,7 +386,10 @@ footer {
   font-weight: 600;
 }
 
-/* Overview cards */
+/* ========================================
+   DASHBOARD OVERVIEW
+======================================== */
+
 .dashboard-overview h2,
 .applications-section h2 {
   color: var(--primary);
@@ -411,7 +423,10 @@ footer {
   font-weight: 700;
 }
 
-/* Applications table */
+/* ========================================
+   APPLICATION TABLES
+======================================== */
+
 .applications-section {
   background: var(--surface);
   padding: 25px;
@@ -442,63 +457,22 @@ footer {
   color: var(--muted);
 }
 
-/* Responsive dashboard */
-@media (max-width: 900px) {
-  .dashboard-cards {
-    grid-template-columns: repeat(2, 1fr);
-  }
+/* Application links */
 
-  .sidebar {
-    width: 210px;
-  }
-
-  .dashboard-content {
-    padding: 25px;
-  }
+.application-link {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
 }
 
-@media (max-width: 600px) {
-  .dashboard {
-    flex-direction: column;
-  }
-
-  .sidebar {
-    width: 100%;
-    min-height: auto;
-  }
-
-  .sidebar h2 {
-    margin-bottom: 15px;
-  }
-
-  .sidebar nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .logout-button {
-    margin-top: 20px;
-  }
-
-  .university-logo-container {
-    margin-top: 25px;
-  }
-
-  .dashboard-content {
-    padding: 20px 15px;
-  }
-
-  .dashboard-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .dashboard-cards {
-    grid-template-columns: 1fr;
-  }
+.application-link:hover {
+  text-decoration: underline;
 }
 
-/* Submit Application Form */
+/* ========================================
+   SUBMIT APPLICATION FORM
+======================================== */
+
 .application-form-section {
   max-width: 850px;
   background: var(--surface);
@@ -556,28 +530,10 @@ footer {
   align-self: flex-start;
 }
 
-@media (max-width: 600px) {
-  .application-form-section {
-    padding: 20px 15px;
-  }
+/* ========================================
+   STUDENT PROFILE
+======================================== */
 
-  .application-form button {
-    width: 100%;
-  }
-}
-
-/* Application links */
-.application-link {
-  color: var(--primary);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.application-link:hover {
-  text-decoration: underline;
-}
-
-/* Student Profile */
 .profile-card {
   background: var(--surface);
   padding: 30px;
@@ -637,16 +593,250 @@ footer {
   margin-top: 30px;
 }
 
-.secondary-button {
-  padding: 10px 20px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: white;
-  color: var(--text);
-  cursor: pointer;
+/* ========================================
+   SUPER ADMINISTRATOR DASHBOARD
+======================================== */
+
+/* Statistics cards */
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 18px;
+  margin-bottom: 35px;
 }
 
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 22px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.stat-card h3 {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 15px;
+}
+
+.stat-card p {
+  color: var(--primary);
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* Dashboard sections */
+
+.dashboard-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 25px;
+  margin-bottom: 25px;
+}
+
+.dashboard-section h2 {
+  color: var(--primary);
+  margin-bottom: 12px;
+}
+
+.dashboard-section > p {
+  color: var(--muted);
+  margin-bottom: 18px;
+  line-height: 1.6;
+}
+
+/* Super Admin application table */
+
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+.table-container table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 650px;
+}
+
+.table-container th,
+.table-container td {
+  padding: 15px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.table-container th {
+  background: var(--bg);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.table-container td {
+  color: var(--muted);
+}
+
+.table-container tr:hover td {
+  background: #f9fafb;
+}
+
+/* ========================================
+   TABLET RESPONSIVENESS
+======================================== */
+
+@media (max-width: 1200px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .dashboard-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .sidebar {
+    width: 210px;
+  }
+
+  .dashboard-content,
+  .dashboard-main {
+    padding: 25px;
+  }
+
+  .feature-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ========================================
+   MOBILE RESPONSIVENESS
+======================================== */
+
 @media (max-width: 600px) {
+  .dashboard,
+  .dashboard-container {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    min-height: auto;
+  }
+
+  .sidebar nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .logout-button {
+    margin-top: 20px;
+  }
+
+  .university-logo-container {
+    margin-top: 25px;
+  }
+
+  .dashboard-content,
+  .dashboard-main {
+    padding: 20px 15px;
+  }
+
+  .dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dashboard-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-details {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-actions {
+    flex-direction: column;
+  }
+
+  .application-form-section {
+    padding: 20px 15px;
+  }
+
+  .application-form button {
+    width: 100%;
+  }
+
+  .dashboard-section {
+    padding: 18px 15px;
+  }
+
+  .admin-info {
+    white-space: normal;
+  }
+}
+
+/* ========================================
+   SMALL MOBILE SCREENS
+======================================== */
+
+@media (max-width: 480px) {
+  .navbar {
+    flex-direction: column;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 18px 5%;
+  }
+
+  .nav-links {
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    margin: 0;
+  }
+
+  .hero-section {
+    padding: 55px 5%;
+  }
+
+  .hero-section h1 {
+    font-size: 26px;
+  }
+
+  .hero-section p {
+    font-size: 15px;
+  }
+
+  .features {
+    padding: 50px 5%;
+  }
+
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .feature-card {
+    padding: 22px 18px;
+  }
+
+  .login-card {
+    padding: 30px 22px;
+  }
+
   .profile-details {
     grid-template-columns: 1fr;
   }
