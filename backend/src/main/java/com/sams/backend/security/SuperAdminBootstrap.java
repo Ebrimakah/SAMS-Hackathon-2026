@@ -13,16 +13,19 @@ public class SuperAdminBootstrap implements ApplicationRunner {
     private final String fullName;
     private final String email;
     private final String password;
+    private final boolean resetExistingPassword;
 
     public SuperAdminBootstrap(
             UserService userService,
             @Value("${app.bootstrap.super-admin-name:}") String fullName,
             @Value("${app.bootstrap.super-admin-email:}") String email,
-            @Value("${app.bootstrap.super-admin-password:}") String password) {
+            @Value("${app.bootstrap.super-admin-password:}") String password,
+            @Value("${app.bootstrap.super-admin-reset-existing:false}") boolean resetExistingPassword) {
         this.userService = userService;
         this.fullName = fullName;
         this.email = email;
         this.password = password;
+        this.resetExistingPassword = resetExistingPassword;
     }
 
     @Override
@@ -34,6 +37,10 @@ public class SuperAdminBootstrap implements ApplicationRunner {
             throw new IllegalStateException(
                     "Set both bootstrap super-admin credentials with a password of 8 to 72 characters.");
         }
-        userService.bootstrapSuperAdmin(fullName, email, password);
+        if (resetExistingPassword) {
+            userService.resetSuperAdminPasswordFromBootstrap(email, password);
+        } else {
+            userService.bootstrapSuperAdmin(fullName, email, password);
+        }
     }
 }

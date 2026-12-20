@@ -74,6 +74,22 @@ public class UserService {
         userRepository.save(user);
     }
 
+    @Transactional
+    public void resetSuperAdminPasswordFromBootstrap(String email, String rawPassword) {
+        String normalizedEmail = normalizeEmail(email);
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+                .orElseThrow(() -> new IllegalStateException(
+                        "The configured bootstrap super-admin account was not found."));
+
+        if (!user.isActive() || UserRole.from(user.getRole()) != UserRole.SUPER_ADMIN) {
+            throw new IllegalStateException(
+                    "The configured bootstrap account is not an active super-administrator.");
+        }
+
+        user.setPassword(passwordEncoder.encode(rawPassword));
+        userRepository.save(user);
+    }
+
     public User authenticate(String email, String rawPassword) {
 
         User user = userRepository.findByEmailIgnoreCase(normalizeEmail(email))

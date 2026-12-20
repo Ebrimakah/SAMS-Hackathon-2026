@@ -70,6 +70,10 @@ origin. For a fresh production database, set
 `BOOTSTRAP_SUPER_ADMIN_NAME`, `BOOTSTRAP_SUPER_ADMIN_EMAIL`, and
 `BOOTSTRAP_SUPER_ADMIN_PASSWORD` in the backend's private environment settings.
 Do not commit these values.
+To reset an existing active super-administrator's password, set
+`BOOTSTRAP_SUPER_ADMIN_RESET_EXISTING=true` for one deployment, then remove or
+set it back to `false` after the deployment succeeds. It only updates the
+active super-administrator matching `BOOTSTRAP_SUPER_ADMIN_EMAIL`.
 
 Uploaded documents need durable storage on the backend host. Set
 `DOCUMENT_STORAGE_DIRECTORY` to a mounted persistent volume path; otherwise

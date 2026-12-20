@@ -3,8 +3,11 @@ package com.sams.backend.service;
 import com.sams.backend.dto.UserRegistrationRequest;
 import com.sams.backend.model.User;
 import com.sams.backend.repository.UserRepository;
+import com.sams.backend.security.UserRole;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -29,5 +32,40 @@ class UserServiceTests {
         assertTrue(created.isActive());
         assertNotEquals("strong-password", created.getPassword());
         assertTrue(new BCryptPasswordEncoder().matches("strong-password", created.getPassword()));
+    }
+
+    @Test
+    void bootstrapPasswordResetChangesOnlyAnActiveSuperAdminPassword() {
+        UserRepository repository = mock(UserRepository.class);
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        UserService service = new UserService(repository, encoder);
+        User admin = new User();
+        admin.setEmail("admin@sams.com");
+        admin.setRole(UserRole.SUPER_ADMIN.name());
+        admin.setActive(true);
+        admin.setPassword(encoder.encode("old-password"));
+        when(repository.findByEmailIgnoreCase("admin@sams.com")).thenReturn(Optional.of(admin));
+        when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.resetSuperAdminPasswordFromBootstrap(" ADMIN@SAMS.COM ", "new-password");
+
+        assertTrue(encoder.matches("new-password", admin.getPassword()));
+        assertFalse(encoder.matches("old-password", admin.getPassword()));
+        verify(repository).save(admin);
+    }
+
+    @Test
+    void bootstrapPasswordResetRejectsNonSuperAdminAccounts() {
+        UserRepository repository = mock(UserRepository.class);
+        UserService service = new UserService(repository, new BCryptPasswordEncoder());
+        User student = new User();
+        student.setEmail("student@bsu.edu");
+        student.setRole(UserRole.STUDENT.name());
+        student.setActive(true);
+        when(repository.findByEmailIgnoreCase("student@bsu.edu")).thenReturn(Optional.of(student));
+
+        assertThrows(IllegalStateException.class,
+                () -> service.resetSuperAdminPasswordFromBootstrap("student@bsu.edu", "new-password"));
+        verify(repository, never()).save(any(User.class));
     }
 }
