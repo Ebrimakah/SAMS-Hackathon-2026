@@ -1,11 +1,15 @@
 
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { apiRequest, getLoggedInUser } from '../api'
+import useLanguage from '../useLanguage'
+import SidebarLink from '../components/SidebarLink'
+import SidebarLogoutButton from '../components/SidebarLogoutButton'
 import '../App.css'
 
 function SubmitApplication() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
   const loggedInUser = getLoggedInUser()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -43,7 +47,7 @@ function SubmitApplication() {
         body: formData
       })
 
-      alert('Application submitted successfully!')
+      alert(t('Application submitted successfully!'))
 
       navigate('/student-dashboard')
 
@@ -63,39 +67,40 @@ function SubmitApplication() {
 
         <div className="sidebar-brand">
           <h2>S.A.M.S.</h2>
-          <p>Application Forwarding and Tracking System</p>
+          <p>{t('Application Forwarding and Tracking System')}</p>
         </div>
 
         <div className="sidebar-divider"></div>
 
         <nav>
-          <Link to="/student-dashboard">Dashboard</Link>
+          <SidebarLink to="/student-dashboard" icon="dashboard">
+            {t('Dashboard')}
+          </SidebarLink>
 
-          <Link
+          <SidebarLink
             to="/submit-application"
+            icon="submit"
             className="active"
           >
-            Submit Application
-          </Link>
+            {t('Submit Application')}
+          </SidebarLink>
 
-          <Link to="/student-dashboard#applications">
-            My Applications
-          </Link>
+          <SidebarLink to="/student-dashboard#applications" icon="applications">
+            {t('My Applications')}
+          </SidebarLink>
 
-          <Link to="/student-profile">
-            My Profile
-          </Link>
+          <SidebarLink to="/student-profile" icon="profile">
+            {t('My Profile')}
+          </SidebarLink>
+
         </nav>
 
-        <button
-          className="logout-button"
-          onClick={() => {
+        <SidebarLogoutButton onClick={() => {
             localStorage.removeItem('loggedInUser')
             navigate('/login')
-          }}
-        >
-          Logout
-        </button>
+          }}>
+          {t('Logout')}
+        </SidebarLogoutButton>
 
         <div className="university-logo-container">
 
@@ -103,11 +108,11 @@ function SubmitApplication() {
 
           <img
             src="/bsu-logo.png.png"
-            alt="Baku State University Logo"
+            alt={t('Baku State University')}
             className="university-logo"
           />
 
-          <p>Baku State University</p>
+          <p>{t('Baku State University')}</p>
 
           <div className="sidebar-divider"></div>
 
@@ -119,17 +124,14 @@ function SubmitApplication() {
 
         <header className="dashboard-header">
           <div>
-            <h1>Submit Application</h1>
-            <p>
-              Choose your faculty to route your request directly to its staff.
-              Faculty staff can complete it or forward it to Administration.
-            </p>
+            <h1>{t('Submit Application')}</h1>
+            <p>{t('Choose your faculty to route your request directly to its staff. Faculty staff can complete it or forward it to Administration.')}</p>
           </div>
         </header>
 
         <section className="application-form-section">
 
-          <h2>Application Details</h2>
+          <h2>{t('Application Details')}</h2>
 
           <form
             className="application-form"
@@ -139,7 +141,7 @@ function SubmitApplication() {
             <div className="form-group">
 
               <label htmlFor="applicationType">
-                Application Type
+                {t('Application Type')}
               </label>
 
               <select
@@ -149,23 +151,23 @@ function SubmitApplication() {
                 defaultValue=""
               >
                 <option value="" disabled>
-                  Select application type
+                  {t('Select application type')}
                 </option>
 
                 <option value="leave">
-                  Leave of Absence
+                  {t('Leave of Absence')}
                 </option>
 
                 <option value="transcript">
-                  Academic Transcript
+                  {t('Academic Transcript')}
                 </option>
 
                 <option value="certificate">
-                  Student Certificate
+                  {t('Student Certificate')}
                 </option>
 
                 <option value="other">
-                  Other Request
+                  {t('Other Request')}
                 </option>
 
               </select>
@@ -175,7 +177,7 @@ function SubmitApplication() {
             <div className="form-group">
 
               <label htmlFor="faculty">
-                Select Your Faculty
+                {t('Select Your Faculty')}
               </label>
 
               <select
@@ -185,7 +187,7 @@ function SubmitApplication() {
                 defaultValue={loggedInUser?.faculty || ''}
               >
                 <option value="" disabled>
-                  Select your faculty
+                  {t('Select your faculty')}
                 </option>
 
                 {faculties.map((faculty) => (
@@ -193,7 +195,7 @@ function SubmitApplication() {
                     key={faculty}
                     value={faculty}
                   >
-                    {faculty}
+                    {t(faculty)}
                   </option>
                 ))}
 
@@ -204,14 +206,14 @@ function SubmitApplication() {
             <div className="form-group">
 
               <label htmlFor="subject">
-                Subject
+                {t('Subject')}
               </label>
 
               <input
                 type="text"
                 id="subject"
                 name="subject"
-                placeholder="Enter application subject"
+                placeholder={t('Enter application subject')}
                 required
               />
 
@@ -220,14 +222,14 @@ function SubmitApplication() {
             <div className="form-group">
 
               <label htmlFor="description">
-                Application Description
+                {t('Application Description')}
               </label>
 
               <textarea
                 id="description"
                 name="description"
                 rows="5"
-                placeholder="Explain the reason for your request"
+                placeholder={t('Explain the reason for your request')}
                 required
               ></textarea>
 
@@ -236,7 +238,7 @@ function SubmitApplication() {
             <div className="form-group">
 
               <label htmlFor="document">
-                Supporting Document
+                {t('Supporting Document')}
               </label>
 
               <input
@@ -247,15 +249,15 @@ function SubmitApplication() {
               />
 
               <small>
-                Your request is sent to the selected faculty first. Accepted formats:
-                {' '}PDF, DOC, DOCX. Maximum size: 10 MB.
+                {t('Your request is sent to the selected faculty first. Accepted formats:')}
+                {' '}PDF, DOC, DOCX. {t('Maximum size: 10 MB.')}
               </small>
 
             </div>
 
             {error && (
               <p style={{ color: 'red' }} role="alert">
-                {error}
+                {t(error)}
               </p>
             )}
 
@@ -265,8 +267,8 @@ function SubmitApplication() {
               disabled={loading}
             >
               {loading
-                ? 'Submitting...'
-                : 'Submit Application'}
+                ? t('Submitting...')
+                : t('Submit Application')}
             </button>
 
           </form>

@@ -2,10 +2,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiRequest, getLoggedInUser } from '../api'
+import useLanguage from '../useLanguage'
+import SidebarLink from '../components/SidebarLink'
+import SidebarLogoutButton from '../components/SidebarLogoutButton'
 import '../App.css'
 
 function StudentDashboard() {
   const navigate = useNavigate()
+  const { t, language } = useLanguage()
 
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
@@ -57,12 +61,12 @@ function StudentDashboard() {
       other: 'Other Request'
     }
 
-    return types[type?.toLowerCase()] || type || 'Not specified'
+    return t(types[type?.toLowerCase()] || type || 'Not specified')
   }
 
   // Format submission date
   function formatDate(date) {
-    if (!date) return 'Not available'
+    if (!date) return t('Not available')
 
     const formattedDate = new Date(date)
 
@@ -70,7 +74,7 @@ function StudentDashboard() {
       return date
     }
 
-    return formattedDate.toLocaleDateString()
+    return formattedDate.toLocaleDateString(language === 'az' ? 'az-AZ' : 'en-US')
   }
 
   // Logout
@@ -88,37 +92,34 @@ function StudentDashboard() {
         {/* Branding */}
         <div className="sidebar-brand">
           <h2>S.A.M.S</h2>
-          <p>Application Forwarding and Tracking System</p>
+          <p>{t('Application Forwarding and Tracking System')}</p>
         </div>
 
         <div className="sidebar-divider"></div>
 
         {/* Navigation */}
         <nav>
-          <Link to="/student-dashboard" className="active">
-            Dashboard
-          </Link>
+          <SidebarLink to="/student-dashboard" icon="dashboard" className="active">
+            {t('Dashboard')}
+          </SidebarLink>
 
-          <Link to="/submit-application">
-            Submit Application
-          </Link>
+          <SidebarLink to="/submit-application" icon="submit">
+            {t('Submit Application')}
+          </SidebarLink>
 
-          <a href="#applications">
-            My Applications
-          </a>
+          <SidebarLink href="#applications" icon="applications">
+            {t('My Applications')}
+          </SidebarLink>
 
-          <Link to="/student-profile">
-            My Profile
-          </Link>
+          <SidebarLink to="/student-profile" icon="profile">
+            {t('My Profile')}
+          </SidebarLink>
         </nav>
 
         {/* Logout */}
-        <button
-          className="logout-button"
-          onClick={handleLogout}
-        >
-          Logout
-        </button>
+        <SidebarLogoutButton onClick={handleLogout}>
+          {t('Logout')}
+        </SidebarLogoutButton>
 
         {/* University Logo */}
         <div className="university-logo-container">
@@ -127,11 +128,11 @@ function StudentDashboard() {
 
           <img
             src="/bsu-logo.png.png"
-            alt="Baku State University Logo"
+            alt={t('Baku State University')}
             className="university-logo"
           />
 
-          <p>Baku State University</p>
+          <p>{t('Baku State University')}</p>
 
           <div className="sidebar-divider"></div>
 
@@ -145,46 +146,46 @@ function StudentDashboard() {
         {/* Header */}
         <header className="dashboard-header">
           <div>
-            <h1>Student Dashboard</h1>
+            <h1>{t('Student Dashboard')}</h1>
             <p>
-              Welcome back, {loggedInUser?.fullName || 'Student'}!
-              Manage your applications here.
+              {t('Welcome back')}, {loggedInUser?.fullName || t('Student')}!{' '}
+              {t('Manage your applications here.')}
             </p>
           </div>
 
           <div className="student-info">
-            <span>Student</span>
+            <span>{t('Student')}</span>
           </div>
         </header>
 
         {/* Overview */}
         <section id="overview" className="dashboard-overview">
-          <h2>Application Overview</h2>
+          <h2>{t('Application Overview')}</h2>
 
           <div className="dashboard-cards">
 
             <div className="dashboard-card">
-              <h3>Total Applications</h3>
+              <h3>{t('Total Applications')}</h3>
               <p>{total}</p>
             </div>
 
             <div className="dashboard-card">
-              <h3>Submitted</h3>
+              <h3>{t('Submitted')}</h3>
               <p>{submitted}</p>
             </div>
 
             <div className="dashboard-card">
-              <h3>Under Review / Processing</h3>
+              <h3>{t('Under Review / Processing')}</h3>
               <p>{underReview}</p>
             </div>
 
             <div className="dashboard-card">
-              <h3>Awaiting Your Information</h3>
+              <h3>{t('Awaiting Your Information')}</h3>
               <p>{awaitingInformation}</p>
             </div>
 
             <div className="dashboard-card">
-              <h3>Completed</h3>
+              <h3>{t('Completed')}</h3>
               <p>{completed}</p>
             </div>
 
@@ -193,15 +194,15 @@ function StudentDashboard() {
 
         {/* Applications */}
         <section id="applications" className="applications-section">
-          <h2>Recent Applications</h2>
+          <h2>{t('Recent Applications')}</h2>
 
           {loading && (
-            <p>Loading your applications...</p>
+            <p>{t('Loading your applications...')}</p>
           )}
 
           {error && (
             <p style={{ color: 'red' }}>
-              {error}
+              {t(error)}
             </p>
           )}
 
@@ -209,10 +210,10 @@ function StudentDashboard() {
             <table>
               <thead>
                 <tr>
-                  <th>Application ID</th>
-                  <th>Application Type</th>
-                  <th>Submission Date</th>
-                  <th>Status</th>
+                  <th>{t('Application ID')}</th>
+                  <th>{t('Application Type')}</th>
+                  <th>{t('Submission Date')}</th>
+                  <th>{t('Status')}</th>
                 </tr>
               </thead>
 
@@ -237,13 +238,13 @@ function StudentDashboard() {
                         {formatDate(application.submissionDate)}
                       </td>
 
-                      <td>{application.status}</td>
+                      <td>{t(application.status)}</td>
                     </tr>
                   ))
                 ) : (
                   <tr>
                     <td colSpan="4">
-                      No applications submitted yet.
+                      {t('No applications submitted yet.')}
                     </td>
                   </tr>
                 )}

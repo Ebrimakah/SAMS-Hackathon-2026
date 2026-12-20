@@ -7,6 +7,10 @@ central Administration when needed. This is a request-tracking workflow, not an
 admissions decision process: staff provide feedback, request information, or
 complete the request rather than rejecting a student application. Feedback and
 any completed document are available in the student's application details.
+The interface supports English and Azerbaijani; the language selector applies
+across dashboards and remembers the selection between pages.
+The home page also includes Mazun, an FAQ assistant for application submission,
+tracking, documents, faculty routing, and account access.
 
 ## Running the backend
 

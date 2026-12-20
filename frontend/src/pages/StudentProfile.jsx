@@ -1,6 +1,9 @@
 
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import useLanguage from '../useLanguage'
+import SidebarLink from '../components/SidebarLink'
+import SidebarLogoutButton from '../components/SidebarLogoutButton'
 import '../App.css'
 
 const defaultStudent = {
@@ -15,6 +18,7 @@ const defaultStudent = {
 
 function StudentProfile() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
 
   // Load saved profile or use default information
   const [student, setStudent] = useState(() => {
@@ -54,7 +58,7 @@ function StudentProfile() {
     localStorage.setItem('studentProfile', JSON.stringify(student))
     setOriginalStudent(student)
     setEditing(false)
-    alert('Profile updated successfully!')
+    alert(t('Profile updated successfully!'))
   }
 
   // Cancel editing
@@ -71,27 +75,32 @@ function StudentProfile() {
 
         <div className="sidebar-brand">
           <h2>S.A.M.S.</h2>
-          <p>Application Forwarding and Tracking System</p>
+          <p>{t('Application Forwarding and Tracking System')}</p>
         </div>
 
         <div className="sidebar-divider"></div>
 
         <nav>
-          <Link to="/student-dashboard">Dashboard</Link>
-          <Link to="/submit-application">Submit Application</Link>
-          <Link to="/student-dashboard#applications">My Applications</Link>
-          <Link to="/student-profile">My Profile</Link>
+          <SidebarLink to="/student-dashboard" icon="dashboard">
+            {t('Dashboard')}
+          </SidebarLink>
+          <SidebarLink to="/submit-application" icon="submit">
+            {t('Submit Application')}
+          </SidebarLink>
+          <SidebarLink to="/student-dashboard#applications" icon="applications">
+            {t('My Applications')}
+          </SidebarLink>
+          <SidebarLink to="/student-profile" icon="profile">
+            {t('My Profile')}
+          </SidebarLink>
         </nav>
 
-        <button
-          className="logout-button"
-          onClick={() => {
+        <SidebarLogoutButton onClick={() => {
             localStorage.removeItem('loggedInUser')
             navigate('/login')
-          }}
-        >
-          Logout
-        </button>
+          }}>
+          {t('Logout')}
+        </SidebarLogoutButton>
 
         {/* University Logo */}
         <div className="university-logo-container">
@@ -99,11 +108,11 @@ function StudentProfile() {
 
           <img
             src="/bsu-logo.png.png"
-            alt="Baku State University Logo"
+            alt={t('Baku State University')}
             className="university-logo"
           />
 
-          <p>Baku State University</p>
+          <p>{t('Baku State University')}</p>
 
           <div className="sidebar-divider"></div>
         </div>
@@ -115,8 +124,8 @@ function StudentProfile() {
 
         <div className="dashboard-header">
           <div>
-            <h1>My Profile</h1>
-            <p>View and manage your student information.</p>
+            <h1>{t('My Profile')}</h1>
+            <p>{t('View and manage your student information.')}</p>
           </div>
         </div>
 
@@ -130,7 +139,7 @@ function StudentProfile() {
 
             <div>
               <h2>{student.fullName}</h2>
-              <p>{student.accountType}</p>
+              <p>{t(student.accountType)}</p>
             </div>
           </div>
 
@@ -141,7 +150,15 @@ function StudentProfile() {
               <div className="detail-item" key={key}>
 
                 <label>
-                  {key.replace(/([A-Z])/g, ' $1')}
+                  {t({
+                    fullName: 'Full Name',
+                    studentId: 'Student Id',
+                    email: 'Email',
+                    faculty: 'Faculty',
+                    department: 'Department',
+                    programme: 'Programme',
+                    accountType: 'Account Type'
+                  }[key])}
                 </label>
 
                 {editing && key !== 'studentId' && key !== 'accountType' ? (
@@ -152,7 +169,7 @@ function StudentProfile() {
                     onChange={handleChange}
                   />
                 ) : (
-                  <p>{value}</p>
+                  <p>{t(value)}</p>
                 )}
 
               </div>
@@ -169,14 +186,14 @@ function StudentProfile() {
                   className="primary-button"
                   onClick={handleSave}
                 >
-                  Save Changes
+                  {t('Save Changes')}
                 </button>
 
                 <button
                   className="secondary-button"
                   onClick={handleCancel}
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
               </>
             ) : (
@@ -187,7 +204,7 @@ function StudentProfile() {
                   setEditing(true)
                 }}
               >
-                Edit Profile
+                {t('Edit Profile')}
               </button>
             )}
 

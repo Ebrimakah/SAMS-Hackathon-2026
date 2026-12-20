@@ -2,10 +2,14 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { apiRequest, getLoggedInUser } from '../api'
+import useLanguage from '../useLanguage'
+import SidebarLink from '../components/SidebarLink'
+import SidebarLogoutButton from '../components/SidebarLogoutButton'
 import '../App.css'
 
 function FacultyDashboard() {
   const navigate = useNavigate()
+  const { t, language } = useLanguage()
 
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
@@ -63,12 +67,12 @@ function FacultyDashboard() {
       other: 'Other Request'
     }
 
-    return types[type?.toLowerCase()] || type || 'Not specified'
+    return t(types[type?.toLowerCase()] || type || 'Not specified')
   }
 
   // Format submission date
   function formatDate(date) {
-    if (!date) return 'Not available'
+    if (!date) return t('Not available')
 
     const formattedDate = new Date(date)
 
@@ -76,7 +80,7 @@ function FacultyDashboard() {
       return date
     }
 
-    return formattedDate.toLocaleDateString()
+    return formattedDate.toLocaleDateString(language === 'az' ? 'az-AZ' : 'en-US')
   }
 
   // Logout
@@ -93,27 +97,24 @@ function FacultyDashboard() {
 
         <div className="sidebar-brand">
           <h2>S.A.M.S.</h2>
-          <p>Application Forwarding and Tracking System</p>
+          <p>{t('Application Forwarding and Tracking System')}</p>
         </div>
 
         <div className="sidebar-divider"></div>
 
         <nav>
-          <Link to="/faculty-dashboard" className="active">
-            Dashboard
-          </Link>
+          <SidebarLink to="/faculty-dashboard" icon="dashboard" className="active">
+            {t('Dashboard')}
+          </SidebarLink>
 
-          <a href="#applications">
-            Applications
-          </a>
+          <SidebarLink href="#applications" icon="applications">
+            {t('Applications')}
+          </SidebarLink>
         </nav>
 
-        <button
-          className="logout-button"
-          onClick={handleLogout}
-        >
-          Logout
-        </button>
+        <SidebarLogoutButton onClick={handleLogout}>
+          {t('Logout')}
+        </SidebarLogoutButton>
 
         <div className="university-logo-container">
 
@@ -121,11 +122,11 @@ function FacultyDashboard() {
 
           <img
             src="/bsu-logo.png.png"
-            alt="Baku State University Logo"
+            alt={t('Baku State University')}
             className="university-logo"
           />
 
-          <p>Baku State University</p>
+          <p>{t('Baku State University')}</p>
 
           <div className="sidebar-divider"></div>
 
@@ -139,22 +140,22 @@ function FacultyDashboard() {
         {/* Header */}
         <header className="dashboard-header">
           <div>
-            <h1>Faculty Staff Dashboard</h1>
-            <p>Review and manage student requests assigned to your faculty.</p>
+            <h1>{t('Faculty Staff Dashboard')}</h1>
+            <p>{t('Review and manage student requests assigned to your faculty.')}</p>
           </div>
 
           <div className="student-info">
-            <span>Faculty Staff</span>
+            <span>{t('Faculty Staff')}</span>
           </div>
         </header>
 
         {/* Assigned Faculty */}
         <section className="dashboard-overview">
 
-          <h2>Your Faculty</h2>
+          <h2>{t('Your Faculty')}</h2>
 
           <p>
-            {staffFaculty || 'No faculty assigned to your account'}
+            {staffFaculty || t('No faculty assigned to your account')}
           </p>
 
         </section>
@@ -162,27 +163,27 @@ function FacultyDashboard() {
         {/* Overview */}
         <section className="dashboard-overview">
 
-          <h2>Application Overview</h2>
+          <h2>{t('Application Overview')}</h2>
 
           <div className="dashboard-cards">
 
             <div className="dashboard-card">
-              <h3>Total Applications</h3>
+              <h3>{t('Total Applications')}</h3>
               <p>{total}</p>
             </div>
 
             <div className="dashboard-card">
-              <h3>Pending</h3>
+              <h3>{t('Pending')}</h3>
               <p>{pending}</p>
             </div>
 
             <div className="dashboard-card">
-              <h3>Under Review</h3>
+              <h3>{t('Under Review')}</h3>
               <p>{reviewed}</p>
             </div>
 
             <div className="dashboard-card">
-              <h3>Forwarded</h3>
+              <h3>{t('Forwarded')}</h3>
               <p>{forwarded}</p>
             </div>
 
@@ -196,15 +197,15 @@ function FacultyDashboard() {
           className="applications-section"
         >
 
-          <h2>Student Applications</h2>
+          <h2>{t('Student Applications')}</h2>
 
           {loading && (
-            <p>Loading applications...</p>
+            <p>{t('Loading applications...')}</p>
           )}
 
           {error && (
             <p style={{ color: 'red' }} role="alert">
-              {error}
+              {t(error)}
             </p>
           )}
 
@@ -214,12 +215,12 @@ function FacultyDashboard() {
 
               <thead>
                 <tr>
-                  <th>Application ID</th>
-                  <th>Student Name</th>
-                  <th>Application Type</th>
-                  <th>Submission Date</th>
-                  <th>Status</th>
-                  <th>Action</th>
+                  <th>{t('Application ID')}</th>
+                  <th>{t('Student Name')}</th>
+                  <th>{t('Application Type')}</th>
+                  <th>{t('Submission Date')}</th>
+                  <th>{t('Status')}</th>
+                  <th>{t('Action')}</th>
                 </tr>
               </thead>
 
@@ -250,14 +251,14 @@ function FacultyDashboard() {
                         {formatDate(application.submissionDate)}
                       </td>
 
-                      <td>{application.status}</td>
+                      <td>{t(application.status)}</td>
 
                       <td>
                         <Link
                           to={`/application-details/${application.id}`}
                           className="application-link"
                         >
-                          Review request
+                          {t('Review request')}
                         </Link>
                       </td>
 
@@ -269,7 +270,7 @@ function FacultyDashboard() {
 
                   <tr>
                     <td colSpan="6">
-                      No applications assigned to your faculty.
+                      {t('No applications assigned to your faculty.')}
                     </td>
                   </tr>
 

@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { apiRequest, downloadDocument, getLoggedInUser, normalizeRole } from '../api'
+import useLanguage from '../useLanguage'
+import SidebarLink from '../components/SidebarLink'
+import SidebarLogoutButton from '../components/SidebarLogoutButton'
 import '../App.css'
 
 function ApplicationDetails() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { t, language } = useLanguage()
   const loggedInUser = getLoggedInUser()
   const role = normalizeRole(loggedInUser?.role)
 
@@ -39,6 +43,17 @@ function ApplicationDetails() {
     (isFacultyStaff && !application.forwardedToAdministration) ||
     (isAdministrator && application.forwardedToAdministration)
   )
+
+  function getApplicationType(type) {
+    const types = {
+      leave: 'Leave of Absence',
+      transcript: 'Academic Transcript',
+      certificate: 'Student Certificate',
+      other: 'Other Request'
+    }
+
+    return t(types[type?.toLowerCase()] || type || 'Not specified')
+  }
 
   async function updateStatus(status) {
     setSaving(true)
@@ -124,26 +139,34 @@ function ApplicationDetails() {
   }
 
   function formatDate(date) {
-    if (!date) return 'Not available'
+    if (!date) return t('Not available')
     const formattedDate = new Date(date)
     return Number.isNaN(formattedDate.getTime())
       ? date
-      : formattedDate.toLocaleString()
+      : formattedDate.toLocaleString(language === 'az' ? 'az-AZ' : 'en-US')
   }
 
   const studentLinks = (
     <>
-      <Link to="/student-dashboard">Dashboard</Link>
-      <Link to="/submit-application">Submit Application</Link>
-      <Link to="/student-dashboard#applications" className="active">My Applications</Link>
-      <Link to="/student-profile">My Profile</Link>
+      <SidebarLink to="/student-dashboard" icon="dashboard">
+        {t('Dashboard')}
+      </SidebarLink>
+      <SidebarLink to="/submit-application" icon="submit">
+        {t('Submit Application')}
+      </SidebarLink>
+      <SidebarLink to="/student-dashboard#applications" icon="applications" className="active">
+        {t('My Applications')}
+      </SidebarLink>
+      <SidebarLink to="/student-profile" icon="profile">
+        {t('My Profile')}
+      </SidebarLink>
     </>
   )
   const staffLinks = role === 'FACULTY_STAFF'
-    ? <Link to="/faculty-dashboard">Faculty Dashboard</Link>
+    ? <SidebarLink to="/faculty-dashboard" icon="dashboard">{t('Faculty Dashboard')}</SidebarLink>
     : role === 'ADMINISTRATOR'
-      ? <Link to="/admin-dashboard">Administrator Dashboard</Link>
-      : <Link to="/super-admin-dashboard">System Dashboard</Link>
+      ? <SidebarLink to="/admin-dashboard" icon="dashboard">{t('Administrator Dashboard')}</SidebarLink>
+      : <SidebarLink to="/super-admin-dashboard" icon="dashboard">{t('System Dashboard')}</SidebarLink>
 
   const canCompleteLocally = isFacultyStaff && canProcess && (
     application?.status === 'Under Review' || application?.status === 'Processing'
@@ -165,19 +188,19 @@ function ApplicationDetails() {
       <aside className="sidebar">
         <div className="sidebar-brand">
           <h2>S.A.M.S.</h2>
-          <p>Application Forwarding and Tracking System</p>
+          <p>{t('Application Forwarding and Tracking System')}</p>
         </div>
         <div className="sidebar-divider"></div>
         <nav>{role === 'STUDENT' ? studentLinks : staffLinks}</nav>
-        <button className="logout-button" onClick={handleLogout}>Logout</button>
+        <SidebarLogoutButton onClick={handleLogout}>{t('Logout')}</SidebarLogoutButton>
         <div className="university-logo-container">
           <div className="sidebar-divider"></div>
           <img
             src="/bsu-logo.png.png"
-            alt="Baku State University Logo"
+            alt={t('Baku State University')}
             className="university-logo"
           />
-          <p>Baku State University</p>
+          <p>{t('Baku State University')}</p>
           <div className="sidebar-divider"></div>
         </div>
       </aside>
@@ -185,83 +208,82 @@ function ApplicationDetails() {
       <main className="dashboard-content">
         <header className="dashboard-header">
           <div>
-            <h1>Application Details</h1>
-            <p>Track the request and view staff feedback.</p>
+            <h1>{t('Application Details')}</h1>
+            <p>{t('Track the request and view staff feedback.')}</p>
           </div>
         </header>
 
-        {loading && <p>Loading application details...</p>}
-        {error && <p role="alert">{error}</p>}
+        {loading && <p>{t('Loading application details...')}</p>}
+        {error && <p role="alert">{t(error)}</p>}
 
         {!loading && application && (
           <section className="dashboard-section">
             <div className="profile-header">
               <div>
                 <h2>{application.subject}</h2>
-                <p>{application.applicationNumber || `ID: ${application.id}`}</p>
+                <p>{application.applicationNumber || t('ID: {id}', { id: application.id })}</p>
               </div>
-              <span className="student-info">{application.status}</span>
+              <span className="student-info">{t(application.status)}</span>
             </div>
 
             <div className="profile-details">
               <div className="detail-item">
-                <label>Application Type</label>
-                <p>{application.applicationType}</p>
+                <label>{t('Application Type')}</label>
+                <p>{getApplicationType(application.applicationType)}</p>
               </div>
               <div className="detail-item">
-                <label>Faculty</label>
+                <label>{t('Faculty')}</label>
                 <p>{application.faculty}</p>
               </div>
               <div className="detail-item">
-                <label>Student</label>
+                <label>{t('Student')}</label>
                 <p>{application.studentName}</p>
               </div>
               <div className="detail-item">
-                <label>Submitted</label>
+                <label>{t('Submitted')}</label>
                 <p>{formatDate(application.submissionDate)}</p>
               </div>
               <div className="detail-item">
-                <label>Last Updated</label>
+                <label>{t('Last Updated')}</label>
                 <p>{formatDate(application.lastUpdated)}</p>
               </div>
             </div>
 
             <div className="detail-item">
-              <label>Request Description</label>
+              <label>{t('Request Description')}</label>
               <p>{application.description}</p>
             </div>
 
             {role === 'STUDENT' && (
               <p>
-                Staff responses and completed documents are available here.
-                You do not need to collect documents in person.
+                {t('Staff responses and completed documents are available here. You do not need to collect documents in person.')}
               </p>
             )}
 
             {application.studentAdditionalInformation && (
               <div className="detail-item">
-                <label>Additional Information from Student</label>
+                <label>{t('Additional Information from Student')}</label>
                 <p>{application.studentAdditionalInformation}</p>
               </div>
             )}
 
             {application.feedback && (
               <div className="detail-item">
-                <label>Staff Feedback</label>
+                <label>{t('Staff Feedback')}</label>
                 <p>{application.feedback}</p>
               </div>
             )}
 
             {application.forwardingReason && (
               <div className="detail-item">
-                <label>Forwarding Explanation</label>
+                <label>{t('Forwarding Explanation')}</label>
                 <p>{application.forwardingReason}</p>
               </div>
             )}
 
             {application.supportingDocumentName && (
               <p>
-                Supporting document:{' '}
+                {t('Supporting document:')}{' '}
                 <button
                   type="button"
                   className="application-link"
@@ -275,13 +297,13 @@ function ApplicationDetails() {
             {application.completedDocumentName &&
               (role !== 'STUDENT' || application.status === 'Completed') && (
               <p>
-                Completed document:{' '}
+                {t('Completed document:')}{' '}
                 <button
                   type="button"
                   className="application-link"
                   onClick={() => download('completed', application.completedDocumentName)}
                 >
-                  Download {application.completedDocumentName}
+                  {t('Download {filename}', { filename: application.completedDocumentName })}
                 </button>
               </p>
             )}
@@ -291,7 +313,7 @@ function ApplicationDetails() {
                 <form className="application-form" onSubmit={sendAdditionalInformation}>
                   <div className="form-group">
                     <label htmlFor="additionalInformation">
-                      Provide the requested information
+                      {t('Provide the requested information')}
                     </label>
                     <textarea
                       id="additionalInformation"
@@ -303,16 +325,16 @@ function ApplicationDetails() {
                     />
                   </div>
                   <button className="primary-button" disabled={saving}>
-                    Send Information
+                    {t('Send Information')}
                   </button>
                 </form>
               )}
 
             {canProcess && (
               <section className="dashboard-section">
-                <h2>Process Request</h2>
+                <h2>{t('Process Request')}</h2>
                 <div className="form-group">
-                  <label htmlFor="staffFeedback">Feedback to the student</label>
+                  <label htmlFor="staffFeedback">{t('Feedback to the student')}</label>
                   <textarea
                     id="staffFeedback"
                     rows="3"
@@ -325,7 +347,7 @@ function ApplicationDetails() {
                 {canForward && (
                   <div className="form-group">
                     <label htmlFor="forwardingReason">
-                      Why does this need central Administration?
+                      {t('Why does this need central Administration?')}
                     </label>
                     <textarea
                       id="forwardingReason"
@@ -344,7 +366,7 @@ function ApplicationDetails() {
                       onClick={() => updateStatus('Under Review')}
                       disabled={saving}
                     >
-                      Start Review
+                      {t('Start Review')}
                     </button>
                   )}
                   {canStartProcessing && (
@@ -353,7 +375,7 @@ function ApplicationDetails() {
                       onClick={() => updateStatus('Processing')}
                       disabled={saving}
                     >
-                      Start Processing
+                      {t('Start Processing')}
                     </button>
                   )}
                   {canRequestInformation && (
@@ -362,7 +384,7 @@ function ApplicationDetails() {
                       onClick={() => updateStatus('Awaiting Student Information')}
                       disabled={saving || !feedback.trim()}
                     >
-                      Request Information
+                      {t('Request Information')}
                     </button>
                   )}
                   {canForward && (
@@ -371,7 +393,7 @@ function ApplicationDetails() {
                       onClick={() => updateStatus('Forwarded to Administration')}
                       disabled={saving || !forwardingReason.trim()}
                     >
-                      Forward to Administration
+                      {t('Forward to Administration')}
                     </button>
                   )}
                   {canCompleteLocally && (
@@ -380,7 +402,7 @@ function ApplicationDetails() {
                       onClick={() => updateStatus('Completed')}
                       disabled={saving || !feedback.trim()}
                     >
-                      Complete Request
+                      {t('Complete Request')}
                     </button>
                   )}
                   {isAdministrator && application.forwardedToAdministration &&
@@ -390,7 +412,7 @@ function ApplicationDetails() {
                         onClick={() => updateStatus('Completed')}
                         disabled={saving || !feedback.trim()}
                       >
-                        Complete Request
+                        {t('Complete Request')}
                       </button>
                     )}
                 </div>
@@ -398,27 +420,27 @@ function ApplicationDetails() {
                 {canUploadCompletedDocument && (
                   <form className="application-form" onSubmit={uploadCompletedDocument}>
                     <div className="form-group">
-                      <label htmlFor="completedDocument">Upload completed document</label>
+                      <label htmlFor="completedDocument">{t('Upload completed document')}</label>
                       <input
                         id="completedDocument"
                         type="file"
                         accept=".pdf,.doc,.docx"
                         onChange={event => setDocument(event.target.files?.[0] || null)}
                       />
-                      <small>PDF, DOC, or DOCX; maximum 10 MB.</small>
+                      <small>{t('PDF, DOC, or DOCX; maximum 10 MB.')}</small>
                     </div>
                     <button
                       className="secondary-button"
                       disabled={saving || !document}
                     >
-                      Upload Document
+                      {t('Upload Document')}
                     </button>
                   </form>
                 )}
               </section>
             )}
 
-            {actionError && <p role="alert">{actionError}</p>}
+            {actionError && <p role="alert">{t(actionError)}</p>}
           </section>
         )}
       </main>

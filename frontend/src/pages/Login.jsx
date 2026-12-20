@@ -2,10 +2,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiRequest, normalizeRole } from '../api'
+import useLanguage from '../useLanguage'
 import '../App.css'
 
 function Login() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -39,7 +41,7 @@ function Login() {
 
       // Validate user role
       if (!destination) {
-        throw new Error('Your account has an unrecognised role.')
+        throw new Error(t('Your account has an unrecognised role.'))
       }
 
       localStorage.setItem(
@@ -63,22 +65,22 @@ function Login() {
     <div className="login-page">
       <div className="login-card">
 
-        <h1>Welcome Back</h1>
+        <h1>{t('Welcome Back')}</h1>
 
         <p>
-          Sign in to access the Application Forwarding and Tracking System.
+          {t('Sign in to access the Application Forwarding and Tracking System.')}
         </p>
 
         <form onSubmit={handleSubmit}>
 
           {/* Email Address */}
           <div className="form-group">
-            <label htmlFor="email">Email Address</label>
+            <label htmlFor="email">{t('Email Address')}</label>
 
             <input
               type="email"
               id="email"
-              placeholder="Enter your university email"
+              placeholder={t('Enter your university email')}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="username"
@@ -88,12 +90,12 @@ function Login() {
 
           {/* Password */}
           <div className="form-group">
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password">{t('Password')}</label>
 
             <input
               type="password"
               id="password"
-              placeholder="Enter your password"
+              placeholder={t('Enter your password')}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="current-password"
@@ -110,7 +112,7 @@ function Login() {
                 marginBottom: '15px'
               }}
             >
-              {error}
+              {t(error)}
             </p>
           )}
 
@@ -120,13 +122,13 @@ function Login() {
             className="primary-button login-button"
             disabled={loading}
           >
-            {loading ? 'Signing In...' : 'Sign In'}
+            {loading ? t('Signing In...') : t('Sign In')}
           </button>
 
         </form>
 
         <a href="/" className="back-home">
-          Back to Home
+          {t('Back to Home')}
         </a>
 
       </div>
