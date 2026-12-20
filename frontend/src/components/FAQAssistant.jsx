@@ -1,63 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
 import useLanguage from '../useLanguage'
+import { getAnswerKey } from './faqKnowledge'
 
 const suggestedQuestions = [
-  ['How do I submit an application?', 'answerSubmit'],
-  ['How do I track my application?', 'answerTrack'],
-  ['Which documents can I upload?', 'answerDocuments'],
-  ['How does faculty routing work?', 'answerRouting']
+  'How do I submit an application?',
+  'How do I track my application?',
+  'Which documents can I upload?',
+  'How does the process work from the landing page to login?',
+  'How does faculty routing work?',
+  'What does “Under Review” mean?',
+  'Can I edit or cancel my request?'
 ]
 
 const answerTextKeys = {
-  mazunGreeting: 'Hi! I’m Mazun, your S.A.M.S. helper. Ask me about submitting or tracking an application.',
-  answerSubmit: 'To submit a request, sign in with a student account, choose “Submit Application,” select your request type and faculty, and complete the subject and description.',
-  answerTrack: 'Open “My Applications” on your student dashboard, then select an application to view its current status and staff updates.',
-  answerDocuments: 'Supporting documents may be PDF, DOC, or DOCX files up to 10 MB.',
-  answerRouting: 'Your request first goes to the faculty you select. Faculty staff may process it there or forward it to central Administration.',
-  answerAdditionalInformation: 'Open the application details and fill in the “Provide the requested information” box, then send it.',
-  answerCompletedDocument: 'Completed documents are available from the application details page when the request is marked Completed.',
-  answerLogin: 'Sign in using the email and password for your account. If you don’t have an account or can’t sign in, contact your system administrator.',
-  answerFallback: 'I can help with application submission, tracking, document uploads, faculty routing, and account access. Try one of those questions.'
-}
-
-function normalizeQuestion(question) {
-  return question.toLocaleLowerCase().replace(/[əışçğöü]/g, character => ({
-    ə: 'e',
-    ı: 'i',
-    ş: 's',
-    ç: 'c',
-    ğ: 'g',
-    ö: 'o',
-    ü: 'u'
-  })[character])
-}
-
-function getAnswerKey(question) {
-  const normalized = normalizeQuestion(question)
-  const includesAny = (...terms) => terms.some(term => normalized.includes(term))
-
-  if (includesAny('completed document', 'finished document', 'tamamlanmis sened')) {
-    return 'answerCompletedDocument'
-  }
-  if (includesAny('track', 'tracking', 'status', 'where is', 'izle', 'gedisat')) {
-    return 'answerTrack'
-  }
-  if (includesAny('additional information', 'more information', 'elave melumat', 'information requested')) {
-    return 'answerAdditionalInformation'
-  }
-  if (includesAny('faculty', 'fakulte', 'route', 'routing', 'yonlendir')) {
-    return 'answerRouting'
-  }
-  if (includesAny('document', 'upload', 'file', 'pdf', 'doc', 'sened')) {
-    return 'answerDocuments'
-  }
-  if (includesAny('login', 'sign in', 'password', 'account', 'hesab', 'sifre')) {
-    return 'answerLogin'
-  }
-  if (includesAny('submit', 'apply', 'send', 'application', 'request', 'muraciet', 'gonder')) {
-    return 'answerSubmit'
-  }
-  return 'answerFallback'
+  mazunGreeting: 'Hi! I’m Mazun, your S.A.M.S. student helper. Ask me a question in your own words about applications, statuses, documents, or signing in.',
+  answerGreeting: 'Hello! I can help with submitting and tracking S.A.M.S. requests, documents, and account access. What would you like to know?',
+  answerThanks: 'You’re welcome! Ask me another question if you need help with your S.A.M.S. request.',
+  answerSubmit: 'Sign in with your student account and open “Submit Application.” Choose a request type and faculty, then enter a subject and description. A supporting document is optional; if you add one, it must be PDF, DOC, or DOCX and no larger than 10 MB.',
+  answerRequestTypes: 'The form offers Leave of Absence, Academic Transcript, Student Certificate, and Other Request. Choose the closest match; for anything else, select Other Request and explain what you need in the subject and description.',
+  answerTrack: 'Open “My Applications” on your student dashboard and select a request to view its status and staff feedback. I can’t access your personal account or look up a request for you, so use the dashboard for the latest information.',
+  answerStatuses: 'Submitted means the request was received. Under Review means staff are reviewing it; Processing means they are working on it. Awaiting Student Information means you need to reply. Forwarded to Administration means it was sent for central processing. Completed means processing is finished; download a completed document from the details page if staff provided one.',
+  answerWorkflow: 'Start on the landing page and choose Login or Access Portal. The frontend sends your email and password to the backend login endpoint (/api/users/login). If they are valid, the backend returns your role and access token, and the frontend opens the matching dashboard. As a student, submit a request from Submit Application; the frontend sends it to /api/applications, and the backend validates and stores it with status Submitted. Faculty staff review requests for their faculty and may process them or forward them to Administration. Administrators handle forwarded requests; Super Admin manages accounts and monitors the system. For local use, the backend must be running at the API address configured for the frontend (default: http://localhost:8081).',
+  answerDocuments: 'Supporting documents are optional when you first submit. The system accepts PDF, DOC, or DOCX files up to 10 MB. If an upload fails, check the file type and size.',
+  answerRouting: 'Your request goes first to the faculty you select. Faculty staff can process it or forward it to central Administration with an explanation. Administration handles requests forwarded by faculty.',
+  answerAdditionalInformation: 'When a request is “Awaiting Student Information,” open it from “My Applications,” enter the requested details in “Provide the requested information,” and send them. The request returns to its previous workflow stage.',
+  answerCompletedDocument: 'Open the completed request from “My Applications.” If staff uploaded a completed document, you can download it from the application details page.',
+  answerLogin: 'Sign in with the email address and password for your student account. If you do not have an account, cannot access it, or it is inactive, contact your system administrator.',
+  answerPassword: 'Mazun can’t reset passwords. Contact your system administrator for help recovering or changing your account password, and never share your password in a chat or application description.',
+  answerEditCancel: 'S.A.M.S. does not provide a student option to edit or cancel a submitted request. Contact the faculty handling it and explain what needs to change. Avoid submitting a duplicate unless staff advise you to.',
+  answerWaitingTime: 'S.A.M.S. does not show a guaranteed processing time. Check the request status and staff feedback under “My Applications.” If you need an update, contact the faculty handling your request and include its application number.',
+  answerTroubleshooting: 'Try checking your connection and refreshing the page, then sign in again if needed. If the problem continues, contact your system administrator or the office handling the request. Share the error message or application number, but never your password.',
+  answerFallback: 'I can answer questions about submitting or tracking requests, request types, statuses, documents, faculty routing, additional information, and account access. I can’t access private student records or answer unrelated questions—try rephrasing your S.A.M.S. question.'
 }
 
 function FAQAssistant() {
@@ -68,11 +41,19 @@ function FAQAssistant() {
   const [messages, setMessages] = useState([
     { role: 'assistant', key: 'mazunGreeting' }
   ])
+  const messagesRef = useRef(null)
   const responseTimer = useRef(null)
 
   useEffect(() => () => window.clearTimeout(responseTimer.current), [])
 
-  function askQuestion(text, answerKey) {
+  useEffect(() => {
+    const messageList = messagesRef.current
+    if (messageList) {
+      messageList.scrollTo({ top: messageList.scrollHeight, behavior: 'smooth' })
+    }
+  }, [messages, isResponding])
+
+  function askQuestion(text) {
     const trimmedQuestion = text.trim()
     if (!trimmedQuestion || isResponding) return
 
@@ -82,7 +63,7 @@ function FAQAssistant() {
     responseTimer.current = window.setTimeout(() => {
       setMessages(previous => [...previous, {
         role: 'assistant',
-        key: answerKey || getAnswerKey(trimmedQuestion)
+        key: getAnswerKey(trimmedQuestion)
       }])
       setIsResponding(false)
       responseTimer.current = null
@@ -111,7 +92,7 @@ function FAQAssistant() {
             </div>
             <div>
               <h2>{t('Ask Mazun')}</h2>
-              <p>{t('Your S.A.M.S. FAQ assistant')}</p>
+              <p>{t('Your S.A.M.S. student assistant')}</p>
             </div>
             <button
               className="faq-assistant-close"
@@ -123,7 +104,7 @@ function FAQAssistant() {
             </button>
           </header>
 
-          <div className="faq-assistant-messages" aria-live="polite">
+          <div className="faq-assistant-messages" aria-live="polite" ref={messagesRef}>
             {messages.map((message, index) => (
               <div
                 className={`faq-assistant-message ${message.role}`}
@@ -144,12 +125,12 @@ function FAQAssistant() {
           {messages.length === 1 && (
             <div className="faq-assistant-suggestions">
               <p>{t('Frequently asked questions')}</p>
-              {suggestedQuestions.map(([questionKey, answerKey]) => (
+              {suggestedQuestions.map(questionKey => (
                 <button
                   type="button"
                   key={questionKey}
                   disabled={isResponding}
-                  onClick={() => askQuestion(t(questionKey), answerKey)}
+                  onClick={() => askQuestion(t(questionKey))}
                 >
                   {t(questionKey)}
                 </button>
@@ -161,7 +142,7 @@ function FAQAssistant() {
             <input
               type="search"
               aria-label={t('Ask Mazun')}
-              placeholder="ask mazun"
+              placeholder={t('Ask about your S.A.M.S. question')}
               value={question}
               onChange={event => setQuestion(event.target.value)}
               disabled={isResponding}
