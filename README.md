@@ -53,3 +53,25 @@ npm run dev
 
 The frontend calls the backend at `http://localhost:8081` by default. Set
 `VITE_API_BASE_URL` when using a different backend URL.
+
+## Deploying online
+
+The frontend can be deployed to Vercel from this repository by setting the
+project's Root Directory to `frontend`. Vercel will build it with the existing
+Vite scripts; `frontend/vercel.json` routes client-side pages to the SPA entry
+point. Set `VITE_API_BASE_URL` in the Vercel project to the deployed backend
+URL (for example, `https://your-api.example.com`).
+
+The Spring Boot API must run separately from Vercel. It can be deployed as a
+Docker web service from the `backend` directory. Configure `DB_URL` as a JDBC
+PostgreSQL URL, plus `DB_USERNAME`, `DB_PASSWORD`, a private `JWT_SECRET` of
+at least 32 characters, and `CORS_ALLOWED_ORIGINS` with the exact Vercel site
+origin. For a fresh production database, set
+`BOOTSTRAP_SUPER_ADMIN_NAME`, `BOOTSTRAP_SUPER_ADMIN_EMAIL`, and
+`BOOTSTRAP_SUPER_ADMIN_PASSWORD` in the backend's private environment settings.
+Do not commit these values.
+
+Uploaded documents need durable storage on the backend host. Set
+`DOCUMENT_STORAGE_DIRECTORY` to a mounted persistent volume path; otherwise
+files may be lost when the service restarts or is redeployed. Production data
+is separate from the local database unless explicitly migrated.
