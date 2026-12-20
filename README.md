@@ -1,5 +1,12 @@
-# student-application-tracking-system
-A web-based platform for forwarding and tracking student applications
+# Student Application Forwarding and Tracking System
+A web-based platform for forwarding and tracking student requests at Baku State University.
+
+Students select their faculty when submitting a request. The request is routed
+to that faculty's staff first; staff can process it there or forward it to
+central Administration when needed. This is a request-tracking workflow, not an
+admissions decision process: staff provide feedback, request information, or
+complete the request rather than rejecting a student application. Feedback and
+any completed document are available in the student's application details.
 
 ## Running the backend
 

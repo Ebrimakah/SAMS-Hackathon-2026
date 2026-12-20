@@ -1,5 +1,6 @@
 package com.sams.backend.service;
 
+import com.sams.backend.dto.ApplicationSubmissionRequest;
 import com.sams.backend.dto.StatusUpdateRequest;
 import com.sams.backend.model.Application;
 import com.sams.backend.model.User;
@@ -14,6 +15,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 class ApplicationServiceTests {
@@ -92,6 +94,106 @@ class ApplicationServiceTests {
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void facultyCannotRejectAStudentApplication() {
+        User facultyStaff = user("staff@bsu.edu", "FACULTY_STAFF", "Faculty of Physics");
+        Application application = new Application();
+        application.setFaculty("Faculty of Physics");
+        application.setStatus(ApplicationService.UNDER_REVIEW);
+        when(userService.requireActiveUser(facultyStaff.getEmail())).thenReturn(facultyStaff);
+        when(applicationRepository.findById(12L)).thenReturn(Optional.of(application));
+
+        StatusUpdateRequest request = new StatusUpdateRequest();
+        request.setStatus("Rejected");
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> applicationService.updateStatus(12L, request, facultyStaff.getEmail()));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void submissionMustSelectAFacultyFromTheBsuList() {
+        User student = user("student@bsu.edu", "STUDENT", null);
+        when(userService.requireActiveUser(student.getEmail())).thenReturn(student);
+
+        ApplicationSubmissionRequest request = new ApplicationSubmissionRequest();
+        request.setApplicationType("transcript");
+        request.setFaculty("Not a Baku State University faculty");
+        request.setSubject("Transcript request");
+        request.setDescription("Please issue my transcript.");
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> applicationService.createApplication(request, student.getEmail()));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verifyNoInteractions(applicationRepository);
+    }
+
+    @Test
+    void studentCanRouteARequestToTheFacultyTheySelect() {
+        User student = user("student@bsu.edu", "STUDENT", "Faculty of Biology");
+        when(userService.requireActiveUser(student.getEmail())).thenReturn(student);
+        when(applicationRepository.save(any(Application.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ApplicationSubmissionRequest request = new ApplicationSubmissionRequest();
+        request.setApplicationType("transcript");
+        request.setFaculty("Faculty of Physics");
+        request.setSubject("Transcript request");
+        request.setDescription("Please issue my transcript.");
+
+        Application created = applicationService.createApplication(request, student.getEmail());
+
+        assertEquals("Faculty of Physics", created.getFaculty());
+        assertEquals(ApplicationService.SUBMITTED, created.getStatus());
+    }
+
+    @Test
+    void completingARequestRequiresFeedbackForTheStudent() {
+        User facultyStaff = user("staff@bsu.edu", "FACULTY_STAFF", "Faculty of Physics");
+        Application application = new Application();
+        application.setFaculty("Faculty of Physics");
+        application.setStatus(ApplicationService.UNDER_REVIEW);
+        when(userService.requireActiveUser(facultyStaff.getEmail())).thenReturn(facultyStaff);
+        when(applicationRepository.findById(13L)).thenReturn(Optional.of(application));
+
+        StatusUpdateRequest request = new StatusUpdateRequest();
+        request.setStatus(ApplicationService.COMPLETED);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> applicationService.updateStatus(13L, request, facultyStaff.getEmail()));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertTrue(exception.getReason().contains("feedback"));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void completedRequestStoresFeedbackForTheStudent() {
+        User facultyStaff = user("staff@bsu.edu", "FACULTY_STAFF", "Faculty of Physics");
+        Application application = new Application();
+        application.setFaculty("Faculty of Physics");
+        application.setStatus(ApplicationService.UNDER_REVIEW);
+        when(userService.requireActiveUser(facultyStaff.getEmail())).thenReturn(facultyStaff);
+        when(applicationRepository.findById(14L)).thenReturn(Optional.of(application));
+        when(applicationRepository.save(application)).thenReturn(application);
+
+        StatusUpdateRequest request = new StatusUpdateRequest();
+        request.setStatus(ApplicationService.COMPLETED);
+        request.setFeedback("Your transcript is ready in the completed documents section.");
+
+        Application completed = applicationService.updateStatus(
+                14L, request, facultyStaff.getEmail());
+
+        assertEquals(ApplicationService.COMPLETED, completed.getStatus());
+        assertEquals(request.getFeedback(), completed.getFeedback());
     }
 
     @Test

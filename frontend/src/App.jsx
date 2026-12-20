@@ -50,7 +50,7 @@ function Home() {
 
       {/* Hero Section */}
       <section className="hero-section" id="home">
-        <h1>Student Application Management System</h1>
+        <h1>Application Forwarding and Tracking System</h1>
 
         <p>
           A centralised platform for submitting, reviewing,
@@ -68,11 +68,11 @@ function Home() {
         <h2>About the System</h2>
 
         <p>
-          The Student Application Management System provides
-          an organised process for handling student applications.
-          It enables students to submit requests and monitor
-          their progress, while authorised university staff
-          review and process applications.
+          The Application Forwarding and Tracking System provides
+          an organised process for routing student requests to the
+          appropriate faculty first, then to central Administration
+          when needed. Students can track progress, receive feedback,
+          and download completed documents online.
         </p>
       </section>
 
@@ -108,8 +108,8 @@ function Home() {
           <div className="feature-card">
             <h3>Application Processing</h3>
             <p>
-              Administrators can process applications
-              and record decisions.
+              Administrators can process requests forwarded
+              by faculty staff and return feedback or documents.
             </p>
           </div>
         </div>
@@ -117,8 +117,8 @@ function Home() {
 
       {/* Footer */}
       <footer id="contact">
-        <p>Student Application Management System</p>
-        <p>University Application Management Portal</p>
+        <p>Application Forwarding and Tracking System</p>
+        <p>Baku State University Request Portal</p>
       </footer>
     </>
   )

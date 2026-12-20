@@ -19,7 +19,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Year;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 @Service
@@ -33,6 +32,25 @@ public class ApplicationService {
     public static final String AWAITING_STUDENT_INFORMATION = "Awaiting Student Information";
     public static final String FORWARDED_TO_ADMINISTRATION = "Forwarded to Administration";
     public static final String COMPLETED = "Completed";
+
+    private static final Set<String> FACULTIES = Set.of(
+            "Faculty of Applied Mathematics and Cybernetics",
+            "Faculty of Biology",
+            "Faculty of Chemistry",
+            "Faculty of Ecology and Soil Science",
+            "Faculty of Geography",
+            "Faculty of Geology",
+            "Faculty of History",
+            "Faculty of International Relations and Economy",
+            "Faculty of Journalism",
+            "Faculty of Law",
+            "Faculty of Library Science and Information",
+            "Faculty of Mechanics and Mathematics",
+            "Faculty of Oriental Studies",
+            "Faculty of Philology",
+            "Faculty of Physics",
+            "Faculty of Social Science and Psychology"
+    );
 
     private static final Set<String> FACULTY_STATUSES = Set.of(
             UNDER_REVIEW, PROCESSING, AWAITING_STUDENT_INFORMATION,
@@ -58,17 +76,13 @@ public class ApplicationService {
     @Transactional
     public Application createApplication(ApplicationSubmissionRequest request, String actorEmail) {
         User actor = requireRole(actorEmail, UserRole.STUDENT);
-        if (actor.getFaculty() != null
-                && !actor.getFaculty().equalsIgnoreCase(request.getFaculty().trim())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "Select the faculty assigned to your student account.");
-        }
+        String faculty = canonicalFaculty(request.getFaculty());
 
         Application application = new Application();
         application.setStudentName(actor.getFullName());
         application.setStudentEmail(actor.getEmail());
         application.setApplicationType(request.getApplicationType().trim());
-        application.setFaculty(request.getFaculty().trim());
+        application.setFaculty(faculty);
         application.setSubject(request.getSubject().trim());
         application.setDescription(request.getDescription().trim());
         application.setStatus(SUBMITTED);
@@ -77,7 +91,8 @@ public class ApplicationService {
         try {
             application = applicationRepository.save(application);
             application.setApplicationNumber(
-                    "SAMS-" + Year.now().getValue() + "-" + String.format("%06d", application.getId()));
+                    "SAMS-" + Year.now().getValue() + "-" +
+                            String.format("%06d", application.getId()));
 
             MultipartFile supportingDocument = request.getSupportingDocument();
             if (supportingDocument != null && !supportingDocument.isEmpty()) {
@@ -89,7 +104,9 @@ public class ApplicationService {
 
             return applicationRepository.save(application);
         } catch (RuntimeException exception) {
-            if (stored != null) deleteStoredFile(stored.key());
+            if (stored != null) {
+                deleteStoredFile(stored.key());
+            }
             throw exception;
         }
     }
@@ -97,9 +114,7 @@ public class ApplicationService {
     @Transactional(readOnly = true)
     public List<Application> getApplicationsFor(String actorEmail) {
         User actor = userService.requireActiveUser(actorEmail);
-        UserRole role = roleOf(actor);
-
-        return switch (role) {
+        return switch (roleOf(actor)) {
             case STUDENT -> applicationRepository
                     .findByStudentEmailIgnoreCaseOrderBySubmissionDateDesc(actor.getEmail());
             case FACULTY_STAFF -> {
@@ -118,7 +133,8 @@ public class ApplicationService {
         User actor = requireRole(actorEmail, UserRole.FACULTY_STAFF);
         requireFaculty(actor);
         if (!actor.getFaculty().equalsIgnoreCase(faculty)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot access another faculty's requests.");
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "You cannot access another faculty's requests.");
         }
         return applicationRepository
                 .findByFacultyIgnoreCaseOrderBySubmissionDateDesc(actor.getFaculty());
@@ -147,7 +163,8 @@ public class ApplicationService {
                         HttpStatus.FORBIDDEN, "Forwarded requests are managed by Administration.");
             }
             if (!FACULTY_STATUSES.contains(nextStatus)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid faculty workflow status.");
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Invalid faculty workflow status.");
             }
             validateTransition(application.getStatus(), nextStatus, false);
             application.setAssignedStaffEmail(actor.getEmail());
@@ -157,7 +174,8 @@ public class ApplicationService {
                         HttpStatus.FORBIDDEN, "Administrators can only process forwarded requests.");
             }
             if (!ADMIN_STATUSES.contains(nextStatus)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid administrator workflow status.");
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Invalid administrator workflow status.");
             }
             validateTransition(application.getStatus(), nextStatus, true);
             application.setAssignedAdministratorEmail(actor.getEmail());
@@ -165,6 +183,10 @@ public class ApplicationService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Staff permissions are required.");
         }
 
+        if (COMPLETED.equals(nextStatus) && isBlank(request.getFeedback())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Provide feedback to the student before completing the request.");
+        }
         if (AWAITING_STUDENT_INFORMATION.equals(nextStatus)) {
             if (isBlank(request.getFeedback())) {
                 throw new ResponseStatusException(
@@ -185,6 +207,26 @@ public class ApplicationService {
         }
 
         application.setStatus(nextStatus);
+        return applicationRepository.save(application);
+    }
+
+    @Transactional
+    public Application forwardToAdministration(Long id, String actorEmail) {
+        User actor = requireRole(actorEmail, UserRole.FACULTY_STAFF);
+        requireFaculty(actor);
+        Application application = findApplication(id);
+        assertFacultyOwns(application, actor);
+        if (application.isForwardedToAdministration()
+                || !(UNDER_REVIEW.equals(application.getStatus())
+                || PROCESSING.equals(application.getStatus()))) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Only an in-review request can be forwarded.");
+        }
+
+        application.setForwardingReason("Forwarded to Administration for central processing.");
+        application.setForwardedToAdministration(true);
+        application.setAssignedStaffEmail(actor.getEmail());
+        application.setStatus(FORWARDED_TO_ADMINISTRATION);
         return applicationRepository.save(application);
     }
 
@@ -216,19 +258,23 @@ public class ApplicationService {
                 : Set.of(FORWARDED_TO_ADMINISTRATION, PROCESSING);
         if (!uploadableStatuses.contains(application.getStatus())) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "The request must be in review or processing before its document is uploaded.");
+                    HttpStatus.CONFLICT,
+                    "The request must be in review or processing before its document is uploaded.");
         }
 
         StoredDocument stored = documentStorageService.store(file);
         if (stored == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a completed document to upload.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Choose a completed document to upload.");
         }
         scheduleDeleteOnRollback(stored.key());
 
         String previousKey = application.getCompletedDocumentKey();
         application.setCompletedDocumentKey(stored.key());
         application.setCompletedDocumentName(stored.originalName());
-        if (previousKey != null) scheduleDeleteAfterCommit(previousKey);
+        if (previousKey != null) {
+            scheduleDeleteAfterCommit(previousKey);
+        }
         try {
             return applicationRepository.save(application);
         } catch (RuntimeException exception) {
@@ -238,17 +284,23 @@ public class ApplicationService {
     }
 
     private void scheduleDeleteOnRollback(String key) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) return;
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) deleteStoredFile(key);
+                if (status != STATUS_COMMITTED) {
+                    deleteStoredFile(key);
+                }
             }
         });
     }
 
     private void scheduleDeleteAfterCommit(String key) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) return;
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
@@ -261,7 +313,10 @@ public class ApplicationService {
         try {
             documentStorageService.delete(key);
         } catch (RuntimeException exception) {
-            LOGGER.log(System.Logger.Level.WARNING, "Unable to clean up an application document.", exception);
+            LOGGER.log(
+                    System.Logger.Level.WARNING,
+                    "Unable to clean up an application document.",
+                    exception);
         }
     }
 
@@ -298,7 +353,8 @@ public class ApplicationService {
     private User requireRole(String email, UserRole expected) {
         User user = userService.requireActiveUser(email);
         if (roleOf(user) != expected) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account does not have permission.");
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "This account does not have permission.");
         }
         return user;
     }
@@ -307,8 +363,20 @@ public class ApplicationService {
         try {
             return UserRole.from(user.getRole());
         } catch (IllegalArgumentException exception) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account has an unsupported role.");
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "This account has an unsupported role.");
         }
+    }
+
+    private static String canonicalFaculty(String faculty) {
+        if (isBlank(faculty)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select your faculty.");
+        }
+        return FACULTIES.stream()
+                .filter(knownFaculty -> knownFaculty.equalsIgnoreCase(faculty.trim()))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Select a faculty from the Baku State University faculty list."));
     }
 
     private static void requireFaculty(User user) {
@@ -324,7 +392,8 @@ public class ApplicationService {
             case FACULTY_STAFF -> assertFacultyOwns(application, actor);
             case ADMINISTRATOR -> {
                 if (!application.isForwardedToAdministration()) {
-                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This request was not forwarded to Administration.");
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN, "This request was not forwarded to Administration.");
                 }
             }
             case SUPER_ADMIN -> {
@@ -337,18 +406,22 @@ public class ApplicationService {
         if (role == UserRole.FACULTY_STAFF) {
             assertFacultyOwns(application, actor);
             if (application.isForwardedToAdministration()) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This request has been forwarded to Administration.");
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "This request has been forwarded to Administration.");
             }
             return;
         }
-        if (role == UserRole.ADMINISTRATOR && application.isForwardedToAdministration()) return;
+        if (role == UserRole.ADMINISTRATOR && application.isForwardedToAdministration()) {
+            return;
+        }
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Staff permissions are required.");
     }
 
     private static void assertStudentOwns(Application application, User actor) {
         if (application.getStudentEmail() == null
                 || !application.getStudentEmail().equalsIgnoreCase(actor.getEmail())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot access another student's request.");
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "You cannot access another student's request.");
         }
     }
 
@@ -356,17 +429,21 @@ public class ApplicationService {
         requireFaculty(actor);
         if (application.getFaculty() == null
                 || !application.getFaculty().equalsIgnoreCase(actor.getFaculty())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot access another faculty's request.");
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "You cannot access another faculty's request.");
         }
     }
 
     private Application findApplication(Long id) {
         return applicationRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Application not found."));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Application not found."));
     }
 
     private static void validateTransition(String current, String next, boolean administrator) {
-        if (current.equals(next)) return;
+        if (current.equals(next)) {
+            return;
+        }
         Set<String> allowedNext = switch (current) {
             case SUBMITTED, "Pending" -> administrator
                     ? Set.of()
@@ -382,8 +459,7 @@ public class ApplicationService {
             case FORWARDED_TO_ADMINISTRATION -> administrator
                     ? Set.of(PROCESSING, AWAITING_STUDENT_INFORMATION, COMPLETED)
                     : Set.of();
-            case AWAITING_STUDENT_INFORMATION -> Set.of();
-            case COMPLETED -> Set.of();
+            case AWAITING_STUDENT_INFORMATION, COMPLETED -> Set.of();
             default -> Set.of(UNDER_REVIEW);
         };
         if (!allowedNext.contains(next)) {
@@ -395,11 +471,13 @@ public class ApplicationService {
     private static String normalizeStatus(String status) {
         String normalized = status == null ? "" : status.trim();
         if (normalized.equalsIgnoreCase("Forwarded")) return FORWARDED_TO_ADMINISTRATION;
-        if (normalized.equalsIgnoreCase("Completed")) return COMPLETED;
-        if (normalized.equalsIgnoreCase("Submitted")) return SUBMITTED;
-        if (normalized.equalsIgnoreCase("Under Review")) return UNDER_REVIEW;
-        if (normalized.equalsIgnoreCase("Processing")) return PROCESSING;
-        if (normalized.equalsIgnoreCase("Awaiting Student Information")) return AWAITING_STUDENT_INFORMATION;
+        if (normalized.equalsIgnoreCase(COMPLETED)) return COMPLETED;
+        if (normalized.equalsIgnoreCase(SUBMITTED)) return SUBMITTED;
+        if (normalized.equalsIgnoreCase(UNDER_REVIEW)) return UNDER_REVIEW;
+        if (normalized.equalsIgnoreCase(PROCESSING)) return PROCESSING;
+        if (normalized.equalsIgnoreCase(AWAITING_STUDENT_INFORMATION)) {
+            return AWAITING_STUDENT_INFORMATION;
+        }
         return normalized;
     }
 

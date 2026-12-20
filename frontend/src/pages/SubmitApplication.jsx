@@ -63,7 +63,7 @@ function SubmitApplication() {
 
         <div className="sidebar-brand">
           <h2>S.A.M.S.</h2>
-          <p>Student Application Management System</p>
+          <p>Application Forwarding and Tracking System</p>
         </div>
 
         <div className="sidebar-divider"></div>
@@ -121,7 +121,8 @@ function SubmitApplication() {
           <div>
             <h1>Submit Application</h1>
             <p>
-              Submit your request to the appropriate faculty.
+              Choose your faculty to route your request directly to its staff.
+              Faculty staff can complete it or forward it to Administration.
             </p>
           </div>
         </header>
@@ -246,7 +247,8 @@ function SubmitApplication() {
               />
 
               <small>
-                Accepted formats: PDF, DOC, DOCX. Maximum size: 10 MB.
+                Your request is sent to the selected faculty first. Accepted formats:
+                {' '}PDF, DOC, DOCX. Maximum size: 10 MB.
               </small>
 
             </div>

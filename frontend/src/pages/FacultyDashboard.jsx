@@ -93,7 +93,7 @@ function FacultyDashboard() {
 
         <div className="sidebar-brand">
           <h2>S.A.M.S.</h2>
-          <p>Student Application Management System</p>
+          <p>Application Forwarding and Tracking System</p>
         </div>
 
         <div className="sidebar-divider"></div>

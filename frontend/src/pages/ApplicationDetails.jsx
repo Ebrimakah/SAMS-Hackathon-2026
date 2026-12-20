@@ -165,7 +165,7 @@ function ApplicationDetails() {
       <aside className="sidebar">
         <div className="sidebar-brand">
           <h2>S.A.M.S.</h2>
-          <p>Student Application Management System</p>
+          <p>Application Forwarding and Tracking System</p>
         </div>
         <div className="sidebar-divider"></div>
         <nav>{role === 'STUDENT' ? studentLinks : staffLinks}</nav>
@@ -230,6 +230,13 @@ function ApplicationDetails() {
               <label>Request Description</label>
               <p>{application.description}</p>
             </div>
+
+            {role === 'STUDENT' && (
+              <p>
+                Staff responses and completed documents are available here.
+                You do not need to collect documents in person.
+              </p>
+            )}
 
             {application.studentAdditionalInformation && (
               <div className="detail-item">
@@ -371,7 +378,7 @@ function ApplicationDetails() {
                     <button
                       className="primary-button"
                       onClick={() => updateStatus('Completed')}
-                      disabled={saving}
+                      disabled={saving || !feedback.trim()}
                     >
                       Complete Request
                     </button>
@@ -381,7 +388,7 @@ function ApplicationDetails() {
                       <button
                         className="primary-button"
                         onClick={() => updateStatus('Completed')}
-                        disabled={saving}
+                        disabled={saving || !feedback.trim()}
                       >
                         Complete Request
                       </button>

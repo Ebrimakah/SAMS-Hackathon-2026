@@ -28,7 +28,7 @@ public class LegacyApplicationMigrationService {
                 case "Rejected" -> {
                     application.setStatus(ApplicationService.SUBMITTED);
                     String reviewNote =
-                            "This request was marked rejected under the previous workflow and has been returned for staff review.";
+                            "This request has been returned for staff review under the current application-tracking workflow.";
                     String previousFeedback = application.getFeedback();
                     application.setFeedback(previousFeedback == null || previousFeedback.isBlank()
                             ? reviewNote

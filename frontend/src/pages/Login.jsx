@@ -66,7 +66,7 @@ function Login() {
         <h1>Welcome Back</h1>
 
         <p>
-          Sign in to access the Student Application Management System.
+          Sign in to access the Application Forwarding and Tracking System.
         </p>
 
         <form onSubmit={handleSubmit}>

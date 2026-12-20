@@ -53,9 +53,11 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    const message = typeof data === 'string'
-      ? data
-      : data?.detail || data?.message || 'The request could not be completed.'
+    const message = response.status === 401 && path === '/api/users/login'
+      ? 'Invalid email or password, or the account is inactive.'
+      : typeof data === 'string'
+        ? data
+        : data?.detail || data?.message || 'The request could not be completed.'
     throw new Error(message)
   }
 
