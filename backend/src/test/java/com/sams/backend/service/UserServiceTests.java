@@ -55,6 +55,46 @@ class UserServiceTests {
     }
 
     @Test
+    void demoAccountBootstrapCreatesAnActiveAccountWithABcryptPassword() {
+        UserRepository repository = mock(UserRepository.class);
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        UserService service = new UserService(repository, encoder);
+        when(repository.findByEmailIgnoreCase("faculty@sams.com")).thenReturn(Optional.empty());
+        when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.bootstrapDemoAccount(
+                "Demo Faculty Staff",
+                " FACULTY@SAMS.COM ",
+                "Faculty@123",
+                UserRole.FACULTY_STAFF,
+                "Faculty of Physics");
+
+        var savedUser = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(repository).save(savedUser.capture());
+        User created = savedUser.getValue();
+        assertEquals("faculty@sams.com", created.getEmail());
+        assertEquals(UserRole.FACULTY_STAFF.name(), created.getRole());
+        assertEquals("Faculty of Physics", created.getFaculty());
+        assertTrue(created.isActive());
+        assertTrue(encoder.matches("Faculty@123", created.getPassword()));
+    }
+
+    @Test
+    void demoAccountBootstrapDoesNotOverwriteAnExistingAccount() {
+        UserRepository repository = mock(UserRepository.class);
+        UserService service = new UserService(repository, new BCryptPasswordEncoder());
+        User existing = new User();
+        existing.setEmail("student@sams.com");
+        existing.setRole(UserRole.STUDENT.name());
+        when(repository.findByEmailIgnoreCase("student@sams.com")).thenReturn(Optional.of(existing));
+
+        service.bootstrapDemoAccount(
+                "Demo Student", "student@sams.com", "Student@123", UserRole.STUDENT, null);
+
+        verify(repository, never()).save(any(User.class));
+    }
+
+    @Test
     void bootstrapPasswordResetRejectsNonSuperAdminAccounts() {
         UserRepository repository = mock(UserRepository.class);
         UserService service = new UserService(repository, new BCryptPasswordEncoder());

@@ -12,25 +12,50 @@ across dashboards and remembers the selection between pages.
 The home page also includes Mazun, an FAQ assistant for application submission,
 tracking, documents, faculty routing, and account access.
 
+## Public demo accounts
+
+When the backend starts, it creates the following accounts if their email
+addresses are not already registered. Passwords are stored as BCrypt hashes.
+The faculty demo account is assigned to the Faculty of Physics.
+
+| Role | Email | Password | Dashboard |
+| --- | --- | --- | --- |
+| Student | `student@sams.com` | `Student@123` | `/student-dashboard` |
+| Faculty Staff | `faculty@sams.com` | `Faculty@123` | `/faculty-dashboard` |
+| Administrator | `admin@sams.com` | `Admin@123` | `/admin-dashboard` |
+| Super Administrator | `superadmin@sams.com` | `Super@123` | `/super-admin-dashboard` |
+
+These are shared public demo credentials, not production credentials. Before
+deploying with real data or exposing the backend as a production service, set
+`APP_DEMO_ACCOUNTS_ENABLED=false` in the backend environment. Existing accounts
+with these email addresses are left unchanged on startup.
+
 ## Running the backend
 
 The backend requires Java 17 and a PostgreSQL database named `sams_db`.
 Set the database password and a private JWT signing key in environment
 variables before starting the backend. `DB_URL` and `DB_USERNAME` can
-override the default local database URL and username. Set both bootstrap
-super-administrator variables on first startup to create the initial
-super-administrator account; the bootstrap is skipped once one exists.
+override the default local database URL and username. The demo accounts are
+created automatically unless `APP_DEMO_ACCOUNTS_ENABLED=false`. The optional
+`BOOTSTRAP_SUPER_ADMIN_EMAIL` and `BOOTSTRAP_SUPER_ADMIN_PASSWORD` variables
+can create an initial custom super-administrator before the demo accounts are
+bootstrapped; the custom bootstrap is skipped if an active super-administrator
+already exists.
 
 In PowerShell:
 
 ```powershell
 $env:DB_PASSWORD = "<your PostgreSQL password>"
 $env:JWT_SECRET = "<a private random value at least 32 characters long>"
-$env:BOOTSTRAP_SUPER_ADMIN_EMAIL = "<administrator email>"
-$env:BOOTSTRAP_SUPER_ADMIN_PASSWORD = "<private password of 8 to 72 characters>"
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
+
+Open the frontend at `http://localhost:5173`, choose **Login**, and enter any
+account above. Successful login opens the dashboard associated with that
+account's role. For API-level testing, send a `POST` request to
+`http://localhost:8081/api/users/login` with JSON containing the account's
+`email` and `password`; the response includes the role and bearer token.
 
 Student self-registration is available at `POST /api/users`; it always creates
 a `STUDENT` account. Other roles are created by an authenticated
@@ -62,11 +87,66 @@ Vite scripts; `frontend/vercel.json` routes client-side pages to the SPA entry
 point. Set `VITE_API_BASE_URL` in the Vercel project to the deployed backend
 URL (for example, `https://your-api.example.com`).
 
-The Spring Boot API must run separately from Vercel. It can be deployed as a
-Docker web service from the `backend` directory. Configure `DB_URL` as a JDBC
-PostgreSQL URL, plus `DB_USERNAME`, `DB_PASSWORD`, a private `JWT_SECRET` of
-at least 32 characters, and `CORS_ALLOWED_ORIGINS` with the exact Vercel site
-origin. For a fresh production database, set
+### Render backend and Vercel frontend
+
+The Spring Boot API runs separately from Vercel. For the existing Render
+service, verify these deployment settings:
+
+1. Deploy the branch containing the demo-account bootstrap (merge the open
+   demo-account pull request into `main` first). Set the Render service's
+   Root Directory to `backend` and deploy it as a Docker web service using
+   the `Dockerfile` located in that directory.
+2. Attach a Render PostgreSQL database to the service. In the web service's
+   private environment settings, configure `DB_URL` as a JDBC URL in the form
+   `jdbc:postgresql://<database-host>:5432/<database-name>` (append
+   `?sslmode=require` when connecting over an SSL-required external URL),
+   `DB_USERNAME`, and `DB_PASSWORD` from the database's connection details.
+   Do not paste a full connection URL containing a password into source files,
+   issue comments, or public logs.
+3. Configure `JWT_SECRET` as a newly generated private random value of at
+   least 32 characters. Keep `APP_DEMO_ACCOUNTS_ENABLED=true` only while these
+   public demo accounts are wanted. Set `CORS_ALLOWED_ORIGINS` to the exact
+   deployed frontend origin, for example
+   `https://sams-hackathon-2026.vercel.app` (no path or trailing slash).
+4. In Vercel project settings, set `VITE_API_BASE_URL` to
+   `https://sams-hackathon-api.onrender.com`, then redeploy the frontend so
+   the production build uses that value.
+5. After Render deploys, open
+   `https://sams-hackathon-api.onrender.com/api/health`. A successful response
+   now verifies that the API can query both `users` and `applications`, not
+   only that the process is running. Check Render logs for startup/database
+   errors if this returns an error.
+6. Visit the Vercel site, sign in with each account in the demo table above,
+   and confirm the matching dashboard is shown. The accounts are created on
+   application startup only after the backend change is deployed and the
+   configured database is reachable.
+
+The backend uses Hibernate `ddl-auto=update` to create/update mapped tables
+and columns without deleting existing records. No separate migration system
+is currently configured. To verify demo-account state directly, use the
+Render database's private SQL console and run:
+
+```sql
+SELECT email, role, active,
+       CASE WHEN password LIKE '$2%' THEN 'bcrypt' ELSE 'not-bcrypt' END AS password_storage
+FROM users
+WHERE email IN (
+    'student@sams.com',
+    'faculty@sams.com',
+    'admin@sams.com',
+    'superadmin@sams.com'
+)
+ORDER BY email;
+```
+
+Expect four rows with the corresponding roles `STUDENT`, `FACULTY_STAFF`,
+`ADMINISTRATOR`, and `SUPER_ADMIN`, all active, and `bcrypt` password storage.
+This query does not return password hashes. If an account already exists, the
+bootstrap deliberately leaves its record unchanged; correct any inactive or
+wrong-role existing demo record manually in the private database console
+rather than deleting records or exposing credentials.
+
+For a fresh production database, set
 `BOOTSTRAP_SUPER_ADMIN_NAME`, `BOOTSTRAP_SUPER_ADMIN_EMAIL`, and
 `BOOTSTRAP_SUPER_ADMIN_PASSWORD` in the backend's private environment settings.
 Do not commit these values.
