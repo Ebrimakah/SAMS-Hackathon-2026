@@ -12,25 +12,50 @@ across dashboards and remembers the selection between pages.
 The home page also includes Mazun, an FAQ assistant for application submission,
 tracking, documents, faculty routing, and account access.
 
+## Public demo accounts
+
+When the backend starts, it creates the following accounts if their email
+addresses are not already registered. Passwords are stored as BCrypt hashes.
+The faculty demo account is assigned to the Faculty of Physics.
+
+| Role | Email | Password | Dashboard |
+| --- | --- | --- | --- |
+| Student | `student@sams.com` | `Student@123` | `/student-dashboard` |
+| Faculty Staff | `faculty@sams.com` | `Faculty@123` | `/faculty-dashboard` |
+| Administrator | `admin@sams.com` | `Admin@123` | `/admin-dashboard` |
+| Super Administrator | `superadmin@sams.com` | `Super@123` | `/super-admin-dashboard` |
+
+These are shared public demo credentials, not production credentials. Before
+deploying with real data or exposing the backend as a production service, set
+`APP_DEMO_ACCOUNTS_ENABLED=false` in the backend environment. Existing accounts
+with these email addresses are left unchanged on startup.
+
 ## Running the backend
 
 The backend requires Java 17 and a PostgreSQL database named `sams_db`.
 Set the database password and a private JWT signing key in environment
 variables before starting the backend. `DB_URL` and `DB_USERNAME` can
-override the default local database URL and username. Set both bootstrap
-super-administrator variables on first startup to create the initial
-super-administrator account; the bootstrap is skipped once one exists.
+override the default local database URL and username. The demo accounts are
+created automatically unless `APP_DEMO_ACCOUNTS_ENABLED=false`. The optional
+`BOOTSTRAP_SUPER_ADMIN_EMAIL` and `BOOTSTRAP_SUPER_ADMIN_PASSWORD` variables
+can create an initial custom super-administrator before the demo accounts are
+bootstrapped; the custom bootstrap is skipped if an active super-administrator
+already exists.
 
 In PowerShell:
 
 ```powershell
 $env:DB_PASSWORD = "<your PostgreSQL password>"
 $env:JWT_SECRET = "<a private random value at least 32 characters long>"
-$env:BOOTSTRAP_SUPER_ADMIN_EMAIL = "<administrator email>"
-$env:BOOTSTRAP_SUPER_ADMIN_PASSWORD = "<private password of 8 to 72 characters>"
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
+
+Open the frontend at `http://localhost:5173`, choose **Login**, and enter any
+account above. Successful login opens the dashboard associated with that
+account's role. For API-level testing, send a `POST` request to
+`http://localhost:8081/api/users/login` with JSON containing the account's
+`email` and `password`; the response includes the role and bearer token.
 
 Student self-registration is available at `POST /api/users`; it always creates
 a `STUDENT` account. Other roles are created by an authenticated

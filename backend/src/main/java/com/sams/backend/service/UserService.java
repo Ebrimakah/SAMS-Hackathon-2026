@@ -75,6 +75,28 @@ public class UserService {
     }
 
     @Transactional
+    public void bootstrapDemoAccount(
+            String fullName,
+            String email,
+            String rawPassword,
+            UserRole role,
+            String faculty) {
+        String normalizedEmail = normalizeEmail(email);
+        if (userRepository.findByEmailIgnoreCase(normalizedEmail).isPresent()) {
+            return;
+        }
+
+        User user = new User();
+        user.setFullName(fullName);
+        user.setEmail(normalizedEmail);
+        user.setPassword(passwordEncoder.encode(rawPassword));
+        user.setRole(role.name());
+        user.setFaculty(faculty);
+        user.setActive(true);
+        userRepository.save(user);
+    }
+
+    @Transactional
     public void resetSuperAdminPasswordFromBootstrap(String email, String rawPassword) {
         String normalizedEmail = normalizeEmail(email);
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
