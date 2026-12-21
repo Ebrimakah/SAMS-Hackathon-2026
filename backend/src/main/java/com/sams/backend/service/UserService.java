@@ -97,8 +97,8 @@ public class UserService {
             }
 
             boolean changed = false;
-            if (!passwordEncoder.matches(rawPassword,
-                    user.getPassword() == null ? "" : user.getPassword())) {
+            boolean passwordMatches = matchesPassword(rawPassword, user.getPassword());
+            if (!passwordMatches) {
                 user.setPassword(passwordEncoder.encode(rawPassword));
                 changed = true;
             }
@@ -116,10 +116,12 @@ public class UserService {
             }
             if (changed) {
                 userRepository.save(user);
-                logger.info("Reconciled reserved demo account {} with role {} and active status.",
-                        normalizedEmail, role.name());
+                logger.info(
+                        "Demo account reconciliation completed: email={}, role={}, active=true, password={}.",
+                        normalizedEmail, role.name(), passwordMatches ? "verified" : "updated");
             } else {
-                logger.info("Verified reserved demo account {} with role {} and active status.",
+                logger.info(
+                        "Demo account verified: email={}, role={}, active=true, password=verified.",
                         normalizedEmail, role.name());
             }
             return;
@@ -133,7 +135,8 @@ public class UserService {
         user.setFaculty(faculty);
         user.setActive(true);
         userRepository.save(user);
-        logger.info("Created reserved demo account {} with role {}.",
+        logger.info(
+                "Demo account created: email={}, role={}, active=true, password=encoded.",
                 normalizedEmail, role.name());
     }
 
@@ -156,25 +159,49 @@ public class UserService {
     public User authenticate(String email, String rawPassword) {
 
         User user = userRepository.findByEmailIgnoreCase(normalizeEmail(email))
-                .filter(User::isActive)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED,
-                        "Invalid email or password."
-                ));
+                .orElseThrow(() -> authenticationFailure("account_not_found"));
 
-        if (user.getPassword() == null
-                || !user.getPassword().startsWith("$2")
-                || !passwordEncoder.matches(rawPassword, user.getPassword())) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Invalid email or password."
-            );
+        if (!user.isActive()) {
+            throw authenticationFailure("account_inactive");
         }
 
-        user.setRole(UserRole.from(user.getRole()).name());
+        if (user.getPassword() == null || !user.getPassword().startsWith("$2")) {
+            throw authenticationFailure("stored_password_not_bcrypt");
+        }
+
+        if (!matchesPassword(rawPassword, user.getPassword())) {
+            throw authenticationFailure("password_mismatch");
+        }
+
+        try {
+            user.setRole(UserRole.from(user.getRole()).name());
+        } catch (IllegalArgumentException exception) {
+            logger.warn("Login rejected: account has an unsupported role.");
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid email or password.");
+        }
 
         return user;
+    }
+
+    private boolean matchesPassword(String rawPassword, String encodedPassword) {
+        if (encodedPassword == null || !encodedPassword.startsWith("$2")) {
+            return false;
+        }
+        try {
+            return passwordEncoder.matches(rawPassword, encodedPassword);
+        } catch (IllegalArgumentException exception) {
+            logger.error("Password verification failed because a stored BCrypt hash is malformed.");
+            return false;
+        }
+    }
+
+    private ResponseStatusException authenticationFailure(String reason) {
+        logger.warn("Login rejected: {}.", reason);
+        return new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid email or password.");
     }
 
     public User requireActiveUser(String email) {

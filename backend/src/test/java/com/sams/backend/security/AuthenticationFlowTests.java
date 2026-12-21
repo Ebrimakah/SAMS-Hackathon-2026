@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -198,6 +199,45 @@ class AuthenticationFlowTests {
                 userService.authenticate("admin@sams.com", "Admin@123").getRole());
     }
 
+    @Test
+    void configuredBcryptEncoderCreatesAdministratorCredentialsAcceptedByLoginEndpoint() {
+        Map<String, User> users = new HashMap<>();
+        UserRepository repository = mock(UserRepository.class);
+        when(repository.findByEmailIgnoreCase(any())).thenAnswer(invocation ->
+                Optional.ofNullable(users.get((String) invocation.getArgument(0))));
+        when(repository.save(any(User.class))).thenAnswer(invocation -> {
+            User saved = invocation.getArgument(0);
+            users.put(saved.getEmail(), saved);
+            return saved;
+        });
+
+        PasswordEncoder encoder = new SecurityConfiguration().passwordEncoder();
+        UserService userService = new UserService(repository, encoder);
+        new DemoAccountsBootstrap(userService, true)
+                .run(new DefaultApplicationArguments(new String[0]));
+
+        User admin = users.get("admin@sams.com");
+        assertNotNull(admin);
+        assertTrue(admin.isActive());
+        assertEquals(UserRole.ADMINISTRATOR.name(), admin.getRole());
+        assertTrue(encoder.matches("Admin@123", admin.getPassword()));
+
+        SecretKey jwtKey = new SecretKeySpec(
+                "test-only-jwt-secret-with-at-least-32-bytes".getBytes(StandardCharsets.UTF_8),
+                "HmacSHA256");
+        UserController controller = new UserController(
+                userService,
+                new JwtTokenService(new NimbusJwtEncoder(new ImmutableSecret<>(jwtKey)), 30));
+        LoginRequest request = new LoginRequest();
+        request.setEmail("admin@sams.com");
+        request.setPassword("Admin@123");
+
+        LoginResponse response = controller.login(request);
+
+        assertEquals(UserRole.ADMINISTRATOR.name(), response.getRole());
+        assertNotNull(response.getAccessToken());
+    }
+
     private static User existingUser(
             String email,
             String fullName,
@@ -208,7 +248,7 @@ class AuthenticationFlowTests {
         user.setEmail(email);
         user.setFullName(fullName);
         user.setRole(role.name());
-        user.setPassword(new BCryptPasswordEncoder().encode(password));
+        user.setPassword(new SecurityConfiguration().passwordEncoder().encode(password));
         user.setActive(active);
         return user;
     }

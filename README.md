@@ -132,7 +132,11 @@ service, verify these deployment settings:
    and finished, followed by created, reconciled, or verified status lines
    for each email and role. If logs say the bootstrap is disabled, set
    `APP_DEMO_ACCOUNTS_ENABLED=true` and redeploy. These logs never include
-   passwords or hashes.
+   passwords or hashes. Login failures are logged by category only:
+   `account_not_found`, `account_inactive`, `stored_password_not_bcrypt`,
+   `password_mismatch`, or unsupported role. Compare the category at the time
+   of the failed request with the startup reconciliation lines; no submitted
+   or stored password material is logged.
 
 ### Slow first login on Render
 
