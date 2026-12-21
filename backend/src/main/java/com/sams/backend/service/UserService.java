@@ -90,11 +90,10 @@ public class UserService {
         var existingUser = userRepository.findByEmailIgnoreCase(normalizedEmail);
         if (existingUser.isPresent()) {
             User user = existingUser.get();
-            if (!fullName.equals(user.getFullName())) {
+            if (!Objects.equals(fullName, user.getFullName())) {
                 logger.warn(
-                        "Demo account {} matches an existing account not recognized as demo; leaving it unchanged.",
+                        "Reconciling reserved demo account {} while preserving its existing profile fields.",
                         normalizedEmail);
-                return;
             }
 
             boolean changed = false;
@@ -107,12 +106,8 @@ public class UserService {
                 user.setRole(role.name());
                 changed = true;
             }
-            if (!Objects.equals(faculty, user.getFaculty())) {
+            if (faculty != null && !Objects.equals(faculty, user.getFaculty())) {
                 user.setFaculty(faculty);
-                changed = true;
-            }
-            if (user.getDepartment() != null) {
-                user.setDepartment(null);
                 changed = true;
             }
             if (!user.isActive()) {

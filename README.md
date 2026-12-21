@@ -28,12 +28,11 @@ The faculty demo account is assigned to the Faculty of Physics.
 These are shared public demo credentials, not production credentials. Before
 deploying with real data or exposing the backend as a production service, set
 `APP_DEMO_ACCOUNTS_ENABLED=false` in the backend environment. Existing accounts
-with these email addresses are not automatically taken over unless their
-full name exactly matches the corresponding `Demo ...` name. Recognized demo
-accounts are kept active with their configured demo role and password. If a
-different existing account already uses one of these reserved addresses, the
-backend logs a warning and leaves it untouched; resolve that conflict only
-after verifying the account in the private database console.
+using these four reserved demo email addresses are reconciled at startup:
+their BCrypt password, role, active state, and (for Faculty Staff) faculty are
+set to the demo values. Existing display names, departments, application rows,
+and accounts at all other email addresses are preserved. Do not use these
+reserved email addresses for real users.
 
 ## Running the backend
 
@@ -128,6 +127,25 @@ service, verify these deployment settings:
    and confirm the matching dashboard is shown. The accounts are created on
    application startup only after the backend change is deployed and the
    configured database is reachable.
+
+### Slow first login on Render
+
+The login screen sends one `POST /api/users/login` request and does not retry.
+After a successful response, each role dashboard loads its data separately;
+the Super Administrator dashboard loads applications and users in parallel.
+The authentication code performs a database user lookup, BCrypt verification,
+and JWT signing, with no external service calls. On a Render free web service,
+the first request after the service has spun down can take much longer while
+Render starts the instance. Use the Render paid always-on instance to avoid
+that free-tier spin-down delay; do not add periodic artificial requests.
+
+To find where a delay occurs, open the browser Developer Tools **Network** tab,
+sign in, and compare the duration of `POST /api/users/login` with the
+dashboard's `GET /api/applications` (and, for Super Administrator,
+`GET /api/users`). If the login POST itself is slow after inactivity but quick
+on subsequent requests, that points to cold start. If it is consistently slow,
+check Render request and database logs for that request before changing
+application timeouts or the database pool.
 
 The backend uses Hibernate `ddl-auto=update` to create/update mapped tables
 and columns without deleting existing records. No separate migration system

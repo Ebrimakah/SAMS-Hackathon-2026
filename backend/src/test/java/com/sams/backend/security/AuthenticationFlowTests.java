@@ -136,6 +136,73 @@ class AuthenticationFlowTests {
         verifyNoInteractions(userService);
     }
 
+    @Test
+    void bootstrapRepairsLegacyFacultyAndAdministratorDemoRows() {
+        Map<String, User> users = new HashMap<>();
+        User faculty = existingUser(
+                "faculty@sams.com",
+                "Faculty Member",
+                UserRole.FACULTY_STAFF,
+                "old-faculty-password",
+                false);
+        faculty.setFaculty("Faculty of Biology");
+        User administrator = existingUser(
+                "admin@sams.com",
+                "BDU System Administrator",
+                UserRole.SUPER_ADMIN,
+                "old-admin-password",
+                true);
+        users.put(faculty.getEmail(), faculty);
+        users.put(administrator.getEmail(), administrator);
+
+        UserRepository repository = mock(UserRepository.class);
+        when(repository.findByEmailIgnoreCase(any())).thenAnswer(invocation ->
+                Optional.ofNullable(users.get((String) invocation.getArgument(0))));
+        when(repository.save(any(User.class))).thenAnswer(invocation -> {
+            User saved = invocation.getArgument(0);
+            users.put(saved.getEmail(), saved);
+            return saved;
+        });
+
+        BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+        UserService userService = new UserService(repository, passwordEncoder);
+        DemoAccountsBootstrap bootstrap = new DemoAccountsBootstrap(userService);
+        DefaultApplicationArguments arguments = new DefaultApplicationArguments(new String[0]);
+        bootstrap.run(arguments);
+
+        assertTrue(faculty.isActive());
+        assertEquals(UserRole.FACULTY_STAFF.name(), faculty.getRole());
+        assertEquals("Faculty of Physics", faculty.getFaculty());
+        assertEquals("Faculty Member", faculty.getFullName());
+        assertTrue(passwordEncoder.matches("Faculty@123", faculty.getPassword()));
+
+        assertTrue(administrator.isActive());
+        assertEquals(UserRole.ADMINISTRATOR.name(), administrator.getRole());
+        assertEquals("BDU System Administrator", administrator.getFullName());
+        assertTrue(passwordEncoder.matches("Admin@123", administrator.getPassword()));
+        assertNotEquals(faculty.getEmail(), administrator.getEmail());
+
+        assertEquals(UserRole.FACULTY_STAFF.name(),
+                userService.authenticate("faculty@sams.com", "Faculty@123").getRole());
+        assertEquals(UserRole.ADMINISTRATOR.name(),
+                userService.authenticate("admin@sams.com", "Admin@123").getRole());
+    }
+
+    private static User existingUser(
+            String email,
+            String fullName,
+            UserRole role,
+            String password,
+            boolean active) {
+        User user = new User();
+        user.setEmail(email);
+        user.setFullName(fullName);
+        user.setRole(role.name());
+        user.setPassword(new BCryptPasswordEncoder().encode(password));
+        user.setActive(active);
+        return user;
+    }
+
     private record DemoCredentials(String email, String password, UserRole role) {
     }
 }

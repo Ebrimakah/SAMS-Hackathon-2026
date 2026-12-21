@@ -81,28 +81,59 @@ class UserServiceTests {
     }
 
     @Test
-    void demoAccountBootstrapDoesNotOverwriteAnExistingAccount() {
+    void demoAccountBootstrapRepairsReservedLoginFieldsAndPreservesProfileFields() {
         UserRepository repository = mock(UserRepository.class);
-        UserService service = new UserService(repository, new BCryptPasswordEncoder());
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        UserService service = new UserService(repository, encoder);
         User existing = new User();
         existing.setEmail("student@sams.com");
         existing.setFullName("Existing User");
-        existing.setRole(UserRole.STUDENT.name());
-        existing.setPassword(new BCryptPasswordEncoder().encode("existing-password"));
+        existing.setRole(UserRole.ADMINISTRATOR.name());
+        existing.setPassword(encoder.encode("existing-password"));
         existing.setFaculty("Faculty of Biology");
         existing.setDepartment("Existing department");
         existing.setActive(false);
         when(repository.findByEmailIgnoreCase("student@sams.com")).thenReturn(Optional.of(existing));
+        when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.bootstrapDemoAccount(
                 "Demo Student", "student@sams.com", "Student@123", UserRole.STUDENT, null);
 
-        verify(repository, never()).save(any(User.class));
-        assertTrue(new BCryptPasswordEncoder().matches("existing-password", existing.getPassword()));
+        verify(repository).save(existing);
+        assertTrue(encoder.matches("Student@123", existing.getPassword()));
+        assertEquals(UserRole.STUDENT.name(), existing.getRole());
+        assertTrue(existing.isActive());
         assertEquals("Existing User", existing.getFullName());
         assertEquals("Faculty of Biology", existing.getFaculty());
         assertEquals("Existing department", existing.getDepartment());
-        assertFalse(existing.isActive());
+    }
+
+    @Test
+    void demoBootstrapDoesNotOverwriteProfileFieldsItDoesNotOwn() {
+        UserRepository repository = mock(UserRepository.class);
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        UserService service = new UserService(repository, encoder);
+        User existing = new User();
+        existing.setEmail("faculty@sams.com");
+        existing.setFullName("Faculty Member");
+        existing.setRole(UserRole.FACULTY_STAFF.name());
+        existing.setPassword(encoder.encode("Faculty@123"));
+        existing.setFaculty("Faculty of Biology");
+        existing.setDepartment("Existing department");
+        existing.setActive(true);
+        when(repository.findByEmailIgnoreCase("faculty@sams.com")).thenReturn(Optional.of(existing));
+
+        service.bootstrapDemoAccount(
+                "Demo Faculty Staff",
+                "faculty@sams.com",
+                "Faculty@123",
+                UserRole.FACULTY_STAFF,
+                "Faculty of Physics");
+
+        verify(repository).save(existing);
+        assertEquals("Faculty Member", existing.getFullName());
+        assertEquals("Existing department", existing.getDepartment());
+        assertEquals("Faculty of Physics", existing.getFaculty());
     }
 
     @Test
@@ -126,8 +157,8 @@ class UserServiceTests {
 
         assertEquals(UserRole.STUDENT.name(), existing.getRole());
         assertTrue(existing.isActive());
-        assertNull(existing.getFaculty());
-        assertNull(existing.getDepartment());
+        assertEquals("Faculty of Biology", existing.getFaculty());
+        assertEquals("Legacy department", existing.getDepartment());
         assertTrue(encoder.matches("Student@123", existing.getPassword()));
         verify(repository).save(existing);
     }
