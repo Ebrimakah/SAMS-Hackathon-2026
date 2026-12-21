@@ -1,9 +1,11 @@
 package com.sams.backend.security;
 
 import com.sams.backend.service.UserService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -12,9 +14,9 @@ import java.util.Locale;
 
 @Component
 @Order(1)
-@ConditionalOnProperty(name = "app.bootstrap.demo-accounts-enabled", havingValue = "true", matchIfMissing = true)
 public class DemoAccountsBootstrap implements ApplicationRunner {
 
+    private static final Logger logger = LoggerFactory.getLogger(DemoAccountsBootstrap.class);
     private static final String DEMO_FACULTY = "Faculty of Physics";
 
     private static final List<DemoAccount> ACCOUNTS = List.of(
@@ -28,9 +30,13 @@ public class DemoAccountsBootstrap implements ApplicationRunner {
     );
 
     private final UserService userService;
+    private final boolean enabled;
 
-    public DemoAccountsBootstrap(UserService userService) {
+    public DemoAccountsBootstrap(
+            UserService userService,
+            @Value("${app.bootstrap.demo-accounts-enabled:true}") boolean enabled) {
         this.userService = userService;
+        this.enabled = enabled;
     }
 
     public static boolean isReservedDemoEmail(String email) {
@@ -44,12 +50,19 @@ public class DemoAccountsBootstrap implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments arguments) {
+        if (!enabled) {
+            logger.warn("Demo-account bootstrap is disabled by APP_DEMO_ACCOUNTS_ENABLED=false.");
+            return;
+        }
+
+        logger.info("Starting reserved demo-account reconciliation.");
         ACCOUNTS.forEach(account -> userService.bootstrapDemoAccount(
                 account.fullName(),
                 account.email(),
                 account.password(),
                 account.role(),
                 account.faculty()));
+        logger.info("Finished reserved demo-account reconciliation.");
     }
 
     private record DemoAccount(

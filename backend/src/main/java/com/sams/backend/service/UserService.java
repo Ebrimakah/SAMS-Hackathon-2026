@@ -116,6 +116,11 @@ public class UserService {
             }
             if (changed) {
                 userRepository.save(user);
+                logger.info("Reconciled reserved demo account {} with role {} and active status.",
+                        normalizedEmail, role.name());
+            } else {
+                logger.info("Verified reserved demo account {} with role {} and active status.",
+                        normalizedEmail, role.name());
             }
             return;
         }
@@ -128,6 +133,8 @@ public class UserService {
         user.setFaculty(faculty);
         user.setActive(true);
         userRepository.save(user);
+        logger.info("Created reserved demo account {} with role {}.",
+                normalizedEmail, role.name());
     }
 
     @Transactional

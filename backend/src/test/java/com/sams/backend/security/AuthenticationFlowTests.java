@@ -55,7 +55,7 @@ class AuthenticationFlowTests {
 
         BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
         UserService userService = new UserService(repository, passwordEncoder);
-        DemoAccountsBootstrap demoBootstrap = new DemoAccountsBootstrap(userService);
+        DemoAccountsBootstrap demoBootstrap = new DemoAccountsBootstrap(userService, true);
         DefaultApplicationArguments arguments = new DefaultApplicationArguments(new String[0]);
         demoBootstrap.run(arguments);
         demoBootstrap.run(arguments);
@@ -137,6 +137,16 @@ class AuthenticationFlowTests {
     }
 
     @Test
+    void disabledDemoBootstrapDoesNotModifyAccounts() {
+        UserService userService = mock(UserService.class);
+        DemoAccountsBootstrap bootstrap = new DemoAccountsBootstrap(userService, false);
+
+        bootstrap.run(new DefaultApplicationArguments(new String[0]));
+
+        verifyNoInteractions(userService);
+    }
+
+    @Test
     void bootstrapRepairsLegacyFacultyAndAdministratorDemoRows() {
         Map<String, User> users = new HashMap<>();
         User faculty = existingUser(
@@ -166,7 +176,7 @@ class AuthenticationFlowTests {
 
         BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
         UserService userService = new UserService(repository, passwordEncoder);
-        DemoAccountsBootstrap bootstrap = new DemoAccountsBootstrap(userService);
+        DemoAccountsBootstrap bootstrap = new DemoAccountsBootstrap(userService, true);
         DefaultApplicationArguments arguments = new DefaultApplicationArguments(new String[0]);
         bootstrap.run(arguments);
 

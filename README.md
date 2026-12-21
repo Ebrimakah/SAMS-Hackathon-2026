@@ -111,8 +111,9 @@ service, verify these deployment settings:
    Do not paste a full connection URL containing a password into source files,
    issue comments, or public logs.
 3. Configure `JWT_SECRET` as a newly generated private random value of at
-   least 32 characters. Keep `APP_DEMO_ACCOUNTS_ENABLED=true` only while these
-   public demo accounts are wanted. Set `CORS_ALLOWED_ORIGINS` to the exact
+   least 32 characters. Set `APP_DEMO_ACCOUNTS_ENABLED=true` (or remove it to
+   use the default) while these public demo accounts are wanted. Set
+   `CORS_ALLOWED_ORIGINS` to the exact
    deployed frontend origin, for example
    `https://sams-hackathon-2026.vercel.app` (no path or trailing slash).
 4. In Vercel project settings, set `VITE_API_BASE_URL` to
@@ -127,6 +128,11 @@ service, verify these deployment settings:
    and confirm the matching dashboard is shown. The accounts are created on
    application startup only after the backend change is deployed and the
    configured database is reachable.
+   Render logs should show that reserved demo-account reconciliation started
+   and finished, followed by created, reconciled, or verified status lines
+   for each email and role. If logs say the bootstrap is disabled, set
+   `APP_DEMO_ACCOUNTS_ENABLED=true` and redeploy. These logs never include
+   passwords or hashes.
 
 ### Slow first login on Render
 
