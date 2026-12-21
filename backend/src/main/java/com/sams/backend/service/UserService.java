@@ -8,6 +8,8 @@ import com.sams.backend.model.User;
 import com.sams.backend.repository.UserRepository;
 import com.sams.backend.security.UserRole;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -16,9 +18,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 @Service
 public class UserService {
+
+    private static final Logger logger = LoggerFactory.getLogger(UserService.class);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -82,7 +87,41 @@ public class UserService {
             UserRole role,
             String faculty) {
         String normalizedEmail = normalizeEmail(email);
-        if (userRepository.findByEmailIgnoreCase(normalizedEmail).isPresent()) {
+        var existingUser = userRepository.findByEmailIgnoreCase(normalizedEmail);
+        if (existingUser.isPresent()) {
+            User user = existingUser.get();
+            if (!fullName.equals(user.getFullName())) {
+                logger.warn(
+                        "Demo account {} matches an existing account not recognized as demo; leaving it unchanged.",
+                        normalizedEmail);
+                return;
+            }
+
+            boolean changed = false;
+            if (!passwordEncoder.matches(rawPassword,
+                    user.getPassword() == null ? "" : user.getPassword())) {
+                user.setPassword(passwordEncoder.encode(rawPassword));
+                changed = true;
+            }
+            if (!role.name().equals(user.getRole())) {
+                user.setRole(role.name());
+                changed = true;
+            }
+            if (!Objects.equals(faculty, user.getFaculty())) {
+                user.setFaculty(faculty);
+                changed = true;
+            }
+            if (user.getDepartment() != null) {
+                user.setDepartment(null);
+                changed = true;
+            }
+            if (!user.isActive()) {
+                user.setActive(true);
+                changed = true;
+            }
+            if (changed) {
+                userRepository.save(user);
+            }
             return;
         }
 

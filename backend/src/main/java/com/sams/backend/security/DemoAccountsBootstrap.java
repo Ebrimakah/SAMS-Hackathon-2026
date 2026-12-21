@@ -8,6 +8,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Locale;
 
 @Component
 @Order(1)
@@ -30,6 +31,15 @@ public class DemoAccountsBootstrap implements ApplicationRunner {
 
     public DemoAccountsBootstrap(UserService userService) {
         this.userService = userService;
+    }
+
+    public static boolean isReservedDemoEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return false;
+        }
+
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+        return ACCOUNTS.stream().anyMatch(account -> account.email().equals(normalizedEmail));
     }
 
     @Override

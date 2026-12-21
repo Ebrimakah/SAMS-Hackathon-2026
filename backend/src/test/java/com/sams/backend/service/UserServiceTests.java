@@ -6,6 +6,7 @@ import com.sams.backend.repository.UserRepository;
 import com.sams.backend.security.UserRole;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -85,13 +86,84 @@ class UserServiceTests {
         UserService service = new UserService(repository, new BCryptPasswordEncoder());
         User existing = new User();
         existing.setEmail("student@sams.com");
+        existing.setFullName("Existing User");
         existing.setRole(UserRole.STUDENT.name());
+        existing.setPassword(new BCryptPasswordEncoder().encode("existing-password"));
+        existing.setFaculty("Faculty of Biology");
+        existing.setDepartment("Existing department");
+        existing.setActive(false);
         when(repository.findByEmailIgnoreCase("student@sams.com")).thenReturn(Optional.of(existing));
 
         service.bootstrapDemoAccount(
                 "Demo Student", "student@sams.com", "Student@123", UserRole.STUDENT, null);
 
         verify(repository, never()).save(any(User.class));
+        assertTrue(new BCryptPasswordEncoder().matches("existing-password", existing.getPassword()));
+        assertEquals("Existing User", existing.getFullName());
+        assertEquals("Faculty of Biology", existing.getFaculty());
+        assertEquals("Existing department", existing.getDepartment());
+        assertFalse(existing.isActive());
+    }
+
+    @Test
+    void demoBootstrapRepairsOnlyAnExistingCanonicalDemoAccount() {
+        UserRepository repository = mock(UserRepository.class);
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        UserService service = new UserService(repository, encoder);
+        User existing = new User();
+        existing.setEmail("student@sams.com");
+        existing.setFullName("Demo Student");
+        existing.setRole(UserRole.ADMINISTRATOR.name());
+        existing.setPassword(encoder.encode("stale-password"));
+        existing.setFaculty("Faculty of Biology");
+        existing.setDepartment("Legacy department");
+        existing.setActive(false);
+        when(repository.findByEmailIgnoreCase("student@sams.com")).thenReturn(Optional.of(existing));
+        when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.bootstrapDemoAccount(
+                "Demo Student", "student@sams.com", "Student@123", UserRole.STUDENT, null);
+
+        assertEquals(UserRole.STUDENT.name(), existing.getRole());
+        assertTrue(existing.isActive());
+        assertNull(existing.getFaculty());
+        assertNull(existing.getDepartment());
+        assertTrue(encoder.matches("Student@123", existing.getPassword()));
+        verify(repository).save(existing);
+    }
+
+    @Test
+    void authenticateRejectsIncorrectPasswords() {
+        UserRepository repository = mock(UserRepository.class);
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        User user = new User();
+        user.setEmail("student@sams.com");
+        user.setRole(UserRole.STUDENT.name());
+        user.setPassword(encoder.encode("Student@123"));
+        user.setActive(true);
+        when(repository.findByEmailIgnoreCase("student@sams.com")).thenReturn(Optional.of(user));
+
+        UserService service = new UserService(repository, encoder);
+
+        assertThrows(ResponseStatusException.class,
+                () -> service.authenticate("student@sams.com", "incorrect-password"));
+    }
+
+    @Test
+    void authenticateRejectsInactiveAccountsEvenWhenPasswordMatches() {
+        UserRepository repository = mock(UserRepository.class);
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        User user = new User();
+        user.setEmail("student@sams.com");
+        user.setRole(UserRole.STUDENT.name());
+        user.setPassword(encoder.encode("Student@123"));
+        user.setActive(false);
+        when(repository.findByEmailIgnoreCase("student@sams.com")).thenReturn(Optional.of(user));
+
+        UserService service = new UserService(repository, encoder);
+
+        assertThrows(ResponseStatusException.class,
+                () -> service.authenticate("student@sams.com", "Student@123"));
     }
 
     @Test

@@ -28,7 +28,12 @@ The faculty demo account is assigned to the Faculty of Physics.
 These are shared public demo credentials, not production credentials. Before
 deploying with real data or exposing the backend as a production service, set
 `APP_DEMO_ACCOUNTS_ENABLED=false` in the backend environment. Existing accounts
-with these email addresses are left unchanged on startup.
+with these email addresses are not automatically taken over unless their
+full name exactly matches the corresponding `Demo ...` name. Recognized demo
+accounts are kept active with their configured demo role and password. If a
+different existing account already uses one of these reserved addresses, the
+backend logs a warning and leaves it untouched; resolve that conflict only
+after verifying the account in the private database console.
 
 ## Running the backend
 
@@ -60,6 +65,9 @@ account's role. For API-level testing, send a `POST` request to
 Student self-registration is available at `POST /api/users`; it always creates
 a `STUDENT` account. Other roles are created by an authenticated
 super-administrator.
+The custom `BOOTSTRAP_SUPER_ADMIN_*` setup does not run when its email matches
+one of the four reserved demo email addresses, so the Administrator and Super
+Administrator demo accounts remain separate.
 
 On startup, existing request records are retained. Legacy `Approved` requests
 are mapped to `Completed`; legacy `Rejected` requests are returned to `Submitted`
@@ -92,8 +100,8 @@ URL (for example, `https://your-api.example.com`).
 The Spring Boot API runs separately from Vercel. For the existing Render
 service, verify these deployment settings:
 
-1. Deploy the branch containing the demo-account bootstrap (merge the open
-   demo-account pull request into `main` first). Set the Render service's
+1. Deploy the latest `main` branch, which contains the demo-account bootstrap.
+   Set the Render service's
    Root Directory to `backend` and deploy it as a Docker web service using
    the `Dockerfile` located in that directory.
 2. Attach a Render PostgreSQL database to the service. In the web service's
@@ -142,14 +150,16 @@ ORDER BY email;
 Expect four rows with the corresponding roles `STUDENT`, `FACULTY_STAFF`,
 `ADMINISTRATOR`, and `SUPER_ADMIN`, all active, and `bcrypt` password storage.
 This query does not return password hashes. If an account already exists, the
-bootstrap deliberately leaves its record unchanged; correct any inactive or
-wrong-role existing demo record manually in the private database console
-rather than deleting records or exposing credentials.
+bootstrap repairs its role, active state, and password only when its full name
+matches the corresponding `Demo ...` name. A same-email account with a
+different name is left unchanged and produces a startup warning. Verify its
+ownership before changing that record; do not delete it or expose credentials.
 
 For a fresh production database, set
 `BOOTSTRAP_SUPER_ADMIN_NAME`, `BOOTSTRAP_SUPER_ADMIN_EMAIL`, and
 `BOOTSTRAP_SUPER_ADMIN_PASSWORD` in the backend's private environment settings.
-Do not commit these values.
+Use a custom email that is not one of the four reserved demo addresses. Do not
+commit these values.
 To reset an existing active super-administrator's password, set
 `BOOTSTRAP_SUPER_ADMIN_RESET_EXISTING=true` for one deployment, then remove or
 set it back to `false` after the deployment succeeds. It only updates the
