@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiRequest, getLoggedInUser } from '../api'
 import useLanguage from '../useLanguage'
@@ -14,24 +14,15 @@ function SubmitApplication() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const faculties = [
-    'Faculty of Applied Mathematics and Cybernetics',
-    'Faculty of Biology',
-    'Faculty of Chemistry',
-    'Faculty of Ecology and Soil Science',
-    'Faculty of Geography',
-    'Faculty of Geology',
-    'Faculty of History',
-    'Faculty of International Relations and Economy',
-    'Faculty of Journalism',
-    'Faculty of Law',
-    'Faculty of Library Science and Information',
-    'Faculty of Mechanics and Mathematics',
-    'Faculty of Oriental Studies',
-    'Faculty of Philology',
-    'Faculty of Physics',
-    'Faculty of Social Science and Psychology'
-  ]
+  const [faculties, setFaculties] = useState([])
+
+  useEffect(() => {
+    apiRequest('/api/organization-units?type=FACULTY')
+      .then(setFaculties)
+      .catch(requestError => {
+        setError(requestError.message || 'Unable to load faculties.')
+      })
+  }, [])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -192,10 +183,10 @@ function SubmitApplication() {
 
                 {faculties.map((faculty) => (
                   <option
-                    key={faculty}
-                    value={faculty}
+                    key={faculty.id}
+                    value={faculty.name}
                   >
-                    {t(faculty)}
+                    {t(faculty.name)}
                   </option>
                 ))}
 

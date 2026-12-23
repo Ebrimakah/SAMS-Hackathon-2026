@@ -25,9 +25,19 @@ public class Application {
     @Column(name = "student_email")
     private String studentEmail;
 
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_user_id")
+    private User student;
+
     private String applicationType;
 
     private String faculty;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "faculty_unit_id")
+    private OrganizationUnit facultyUnit;
 
     private String subject;
 
@@ -48,6 +58,11 @@ public class Application {
     private String assignedStaffEmail;
 
     private String assignedAdministratorEmail;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "current_department_id")
+    private OrganizationUnit currentDepartment;
 
     @Column(length = 2000)
     private String studentAdditionalInformation;
@@ -113,6 +128,18 @@ public class Application {
         this.studentEmail = studentEmail;
     }
 
+    public User getStudent() {
+        return student;
+    }
+
+    public void setStudent(User student) {
+        this.student = student;
+        if (student != null) {
+            this.studentEmail = student.getEmail();
+            this.studentName = student.getFullName();
+        }
+    }
+
     public String getApplicationType() {
         return applicationType;
     }
@@ -127,6 +154,17 @@ public class Application {
 
     public void setFaculty(String faculty) {
         this.faculty = faculty;
+    }
+
+    public OrganizationUnit getFacultyUnit() {
+        return facultyUnit;
+    }
+
+    public void setFacultyUnit(OrganizationUnit facultyUnit) {
+        this.facultyUnit = facultyUnit;
+        if (facultyUnit != null) {
+            this.faculty = facultyUnit.getName();
+        }
     }
 
     public String getSubject() {
@@ -199,6 +237,14 @@ public class Application {
 
     public void setAssignedAdministratorEmail(String assignedAdministratorEmail) {
         this.assignedAdministratorEmail = assignedAdministratorEmail;
+    }
+
+    public OrganizationUnit getCurrentDepartment() {
+        return currentDepartment;
+    }
+
+    public void setCurrentDepartment(OrganizationUnit currentDepartment) {
+        this.currentDepartment = currentDepartment;
     }
 
     public String getStudentAdditionalInformation() {

@@ -27,6 +27,12 @@ public class ManagedUserRequest {
     @Size(max = 200)
     private String department;
 
+    @Size(max = 80)
+    private String studentId;
+
+    @Size(max = 200)
+    private String programme;
+
     public String getFullName() {
         return fullName;
     }
@@ -73,5 +79,21 @@ public class ManagedUserRequest {
 
     public void setDepartment(String department) {
         this.department = department;
+    }
+
+    public String getStudentId() {
+        return studentId;
+    }
+
+    public void setStudentId(String studentId) {
+        this.studentId = studentId;
+    }
+
+    public String getProgramme() {
+        return programme;
+    }
+
+    public void setProgramme(String programme) {
+        this.programme = programme;
     }
 }

@@ -2,6 +2,7 @@
 package com.sams.backend.controller;
 
 import com.sams.backend.dto.AdditionalInformationRequest;
+import com.sams.backend.dto.ApplicationDocumentResponse;
 import com.sams.backend.dto.ApplicationSubmissionRequest;
 import com.sams.backend.dto.StatusUpdateRequest;
 import com.sams.backend.model.Application;
@@ -116,6 +117,41 @@ public class ApplicationController {
 
         return applicationService.uploadCompletedDocument(
                 id, file, jwt.getSubject());
+    }
+
+    @PostMapping(value = "/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApplicationDocumentResponse> uploadResponseDocument(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file,
+            @AuthenticationPrincipal Jwt jwt) {
+        ApplicationDocumentResponse saved = applicationService.uploadResponseDocument(
+                id, file, jwt.getSubject());
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
+    @GetMapping("/{id}/documents")
+    public List<ApplicationDocumentResponse> getResponseDocuments(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
+        return applicationService.getResponseDocuments(id, jwt.getSubject());
+    }
+
+    @GetMapping("/{id}/documents/{documentId}/download")
+    public ResponseEntity<Resource> downloadResponseDocument(
+            @PathVariable Long id,
+            @PathVariable Long documentId,
+            @AuthenticationPrincipal Jwt jwt) {
+        ApplicationService.DocumentDownload document =
+                applicationService.downloadResponseDocument(
+                        id, documentId, jwt.getSubject());
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(document.filename(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(document.mediaType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(document.resource());
     }
 
     // Download supporting or completed document

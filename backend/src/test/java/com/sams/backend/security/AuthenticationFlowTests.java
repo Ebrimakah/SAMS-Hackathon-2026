@@ -6,6 +6,7 @@ import com.sams.backend.dto.LoginRequest;
 import com.sams.backend.dto.LoginResponse;
 import com.sams.backend.model.User;
 import com.sams.backend.repository.UserRepository;
+import com.sams.backend.repository.OrganizationUnitRepository;
 import com.sams.backend.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -55,7 +56,8 @@ class AuthenticationFlowTests {
         });
 
         BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-        UserService userService = new UserService(repository, passwordEncoder);
+        UserService userService = new UserService(
+                repository, mock(OrganizationUnitRepository.class), passwordEncoder);
         DemoAccountsBootstrap demoBootstrap = new DemoAccountsBootstrap(userService, true);
         DefaultApplicationArguments arguments = new DefaultApplicationArguments(new String[0]);
         demoBootstrap.run(arguments);
@@ -176,7 +178,8 @@ class AuthenticationFlowTests {
         });
 
         BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-        UserService userService = new UserService(repository, passwordEncoder);
+        UserService userService = new UserService(
+                repository, mock(OrganizationUnitRepository.class), passwordEncoder);
         DemoAccountsBootstrap bootstrap = new DemoAccountsBootstrap(userService, true);
         DefaultApplicationArguments arguments = new DefaultApplicationArguments(new String[0]);
         bootstrap.run(arguments);
@@ -212,7 +215,8 @@ class AuthenticationFlowTests {
         });
 
         PasswordEncoder encoder = new SecurityConfiguration().passwordEncoder();
-        UserService userService = new UserService(repository, encoder);
+        UserService userService = new UserService(
+                repository, mock(OrganizationUnitRepository.class), encoder);
         new DemoAccountsBootstrap(userService, true)
                 .run(new DefaultApplicationArguments(new String[0]));
 

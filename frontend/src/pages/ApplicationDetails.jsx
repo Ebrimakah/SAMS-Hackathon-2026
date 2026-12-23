@@ -14,6 +14,7 @@ function ApplicationDetails() {
   const role = normalizeRole(loggedInUser?.role)
 
   const [application, setApplication] = useState(null)
+  const [responseDocuments, setResponseDocuments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
@@ -21,12 +22,18 @@ function ApplicationDetails() {
   const [forwardingReason, setForwardingReason] = useState('')
   const [additionalInformation, setAdditionalInformation] = useState('')
   const [document, setDocument] = useState(null)
+  const [responseDocument, setResponseDocument] = useState(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     async function fetchApplication() {
       try {
-        setApplication(await apiRequest(`/api/applications/${id}`))
+        const [applicationData, documents] = await Promise.all([
+          apiRequest(`/api/applications/${id}`),
+          apiRequest(`/api/applications/${id}/documents`)
+        ])
+        setApplication(applicationData)
+        setResponseDocuments(documents)
       } catch (requestError) {
         setError(requestError.message || 'Unable to retrieve application details.')
       } finally {
@@ -121,12 +128,49 @@ function ApplicationDetails() {
     }
   }
 
+  async function uploadResponseDocument(event) {
+    event.preventDefault()
+    if (!responseDocument) return
+
+    const form = event.currentTarget
+    const formData = new FormData()
+    formData.append('file', responseDocument)
+    setSaving(true)
+    setActionError('')
+
+    try {
+      const saved = await apiRequest(`/api/applications/${id}/documents`, {
+        method: 'POST',
+        body: formData
+      })
+      setResponseDocuments(documents => [saved, ...documents])
+      setResponseDocument(null)
+      form.reset()
+    } catch (requestError) {
+      setActionError(requestError.message || 'Unable to upload the document.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function download(kind, filename) {
     setActionError('')
     try {
       await downloadDocument(
         `/api/applications/${id}/documents/${kind}`,
         filename
+      )
+    } catch (requestError) {
+      setActionError(requestError.message || 'Unable to download the document.')
+    }
+  }
+
+  async function downloadResponseDocument(responseDocument) {
+    setActionError('')
+    try {
+      await downloadDocument(
+        `/api/applications/${id}/documents/${responseDocument.id}/download`,
+        responseDocument.fileName
       )
     } catch (requestError) {
       setActionError(requestError.message || 'Unable to download the document.')
@@ -308,6 +352,33 @@ function ApplicationDetails() {
               </p>
             )}
 
+            <section className="dashboard-section">
+              <h2>{t('Documents from staff')}</h2>
+              {responseDocuments.length > 0 ? (
+                <ul>
+                  {responseDocuments.map(responseDocument => (
+                    <li key={responseDocument.id}>
+                      <button
+                        type="button"
+                        className="application-link"
+                        onClick={() => downloadResponseDocument(responseDocument)}
+                      >
+                        {t('Download {filename}', { filename: responseDocument.fileName })}
+                      </button>
+                      <span>
+                        {' '}{t('Uploaded by {name} on {date}', {
+                          name: responseDocument.uploadedBy,
+                          date: formatDate(responseDocument.uploadedAt)
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{t('No additional documents have been uploaded.')}</p>
+              )}
+            </section>
+
             {role === 'STUDENT' &&
               application.status === 'Awaiting Student Information' && (
                 <form className="application-form" onSubmit={sendAdditionalInformation}>
@@ -418,6 +489,28 @@ function ApplicationDetails() {
                 </div>
 
                 {canUploadCompletedDocument && (
+                  <>
+                    <form className="application-form" onSubmit={uploadResponseDocument}>
+                      <div className="form-group">
+                        <label htmlFor="responseDocument">
+                          {t('Upload a document for the student')}
+                        </label>
+                        <input
+                          id="responseDocument"
+                          type="file"
+                          accept=".pdf,.doc,.docx"
+                          onChange={event => setResponseDocument(event.target.files?.[0] || null)}
+                        />
+                        <small>{t('PDF, DOC, or DOCX; maximum 10 MB.')}</small>
+                      </div>
+                      <button
+                        className="secondary-button"
+                        disabled={saving || !responseDocument}
+                      >
+                        {t('Upload Student Document')}
+                      </button>
+                    </form>
+
                   <form className="application-form" onSubmit={uploadCompletedDocument}>
                     <div className="form-group">
                       <label htmlFor="completedDocument">{t('Upload completed document')}</label>
@@ -436,6 +529,7 @@ function ApplicationDetails() {
                       {t('Upload Document')}
                     </button>
                   </form>
+                  </>
                 )}
               </section>
             )}

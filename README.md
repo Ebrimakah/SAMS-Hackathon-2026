@@ -140,7 +140,9 @@ service, verify these deployment settings:
 
 ### Slow first login on Render
 
-The login screen sends one `POST /api/users/login` request and does not retry.
+When the login screen opens, the frontend starts a `GET /api/health` request to
+warm the backend and database. Submitting the form waits for that check, then
+sends one `POST /api/users/login` request; login is not automatically retried.
 After a successful response, each role dashboard loads its data separately;
 the Super Administrator dashboard loads applications and users in parallel.
 The authentication code performs a database user lookup, BCrypt verification,
@@ -174,6 +176,17 @@ WHERE email IN (
 )
 ORDER BY email;
 ```
+
+The organization and notification schema adds relational faculty, department,
+office, student, document, and notification records while retaining the
+existing application text fields for compatibility. Faculty catalog inserts
+and legacy relationship backfills are **not** run automatically. The reviewed,
+idempotent SQL scripts are in
+`backend/src/main/resources/db/manual/`; they must be inspected and applied
+separately by an authorized database operator. Do not execute them against
+production as part of local development. Department and office catalog entries
+are managed by a Super Administrator after the faculty catalog has been
+initialized.
 
 Expect four rows with the corresponding roles `STUDENT`, `FACULTY_STAFF`,
 `ADMINISTRATOR`, and `SUPER_ADMIN`, all active, and `bcrypt` password storage.

@@ -2,6 +2,7 @@ package com.sams.backend.service;
 
 import com.sams.backend.dto.UserRegistrationRequest;
 import com.sams.backend.model.User;
+import com.sams.backend.repository.OrganizationUnitRepository;
 import com.sams.backend.repository.UserRepository;
 import com.sams.backend.security.UserRole;
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,8 @@ class UserServiceTests {
     @Test
     void publicRegistrationAlwaysCreatesAnActiveStudentWithHashedPassword() {
         UserRepository repository = mock(UserRepository.class);
-        UserService service = new UserService(repository, new BCryptPasswordEncoder());
+        UserService service = new UserService(
+                repository, mock(OrganizationUnitRepository.class), new BCryptPasswordEncoder());
         when(repository.existsByEmailIgnoreCase("student@bsu.edu")).thenReturn(false);
         when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         UserRegistrationRequest request = new UserRegistrationRequest();
@@ -39,7 +41,7 @@ class UserServiceTests {
     void bootstrapPasswordResetChangesOnlyAnActiveSuperAdminPassword() {
         UserRepository repository = mock(UserRepository.class);
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-        UserService service = new UserService(repository, encoder);
+        UserService service = new UserService(repository, mock(OrganizationUnitRepository.class), encoder);
         User admin = new User();
         admin.setEmail("admin@sams.com");
         admin.setRole(UserRole.SUPER_ADMIN.name());
@@ -59,7 +61,7 @@ class UserServiceTests {
     void demoAccountBootstrapCreatesAnActiveAccountWithABcryptPassword() {
         UserRepository repository = mock(UserRepository.class);
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-        UserService service = new UserService(repository, encoder);
+        UserService service = new UserService(repository, mock(OrganizationUnitRepository.class), encoder);
         when(repository.findByEmailIgnoreCase("faculty@sams.com")).thenReturn(Optional.empty());
         when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -84,7 +86,7 @@ class UserServiceTests {
     void demoAccountBootstrapRepairsReservedLoginFieldsAndPreservesProfileFields() {
         UserRepository repository = mock(UserRepository.class);
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-        UserService service = new UserService(repository, encoder);
+        UserService service = new UserService(repository, mock(OrganizationUnitRepository.class), encoder);
         User existing = new User();
         existing.setEmail("student@sams.com");
         existing.setFullName("Existing User");
@@ -112,7 +114,7 @@ class UserServiceTests {
     void demoBootstrapDoesNotOverwriteProfileFieldsItDoesNotOwn() {
         UserRepository repository = mock(UserRepository.class);
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-        UserService service = new UserService(repository, encoder);
+        UserService service = new UserService(repository, mock(OrganizationUnitRepository.class), encoder);
         User existing = new User();
         existing.setEmail("faculty@sams.com");
         existing.setFullName("Faculty Member");
@@ -140,7 +142,7 @@ class UserServiceTests {
     void demoBootstrapRepairsOnlyAnExistingCanonicalDemoAccount() {
         UserRepository repository = mock(UserRepository.class);
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-        UserService service = new UserService(repository, encoder);
+        UserService service = new UserService(repository, mock(OrganizationUnitRepository.class), encoder);
         User existing = new User();
         existing.setEmail("student@sams.com");
         existing.setFullName("Demo Student");
@@ -174,7 +176,7 @@ class UserServiceTests {
         user.setActive(true);
         when(repository.findByEmailIgnoreCase("student@sams.com")).thenReturn(Optional.of(user));
 
-        UserService service = new UserService(repository, encoder);
+        UserService service = new UserService(repository, mock(OrganizationUnitRepository.class), encoder);
 
         assertThrows(ResponseStatusException.class,
                 () -> service.authenticate("student@sams.com", "incorrect-password"));
@@ -191,7 +193,7 @@ class UserServiceTests {
         user.setActive(false);
         when(repository.findByEmailIgnoreCase("student@sams.com")).thenReturn(Optional.of(user));
 
-        UserService service = new UserService(repository, encoder);
+        UserService service = new UserService(repository, mock(OrganizationUnitRepository.class), encoder);
 
         assertThrows(ResponseStatusException.class,
                 () -> service.authenticate("student@sams.com", "Student@123"));
@@ -200,7 +202,8 @@ class UserServiceTests {
     @Test
     void bootstrapPasswordResetRejectsNonSuperAdminAccounts() {
         UserRepository repository = mock(UserRepository.class);
-        UserService service = new UserService(repository, new BCryptPasswordEncoder());
+        UserService service = new UserService(
+                repository, mock(OrganizationUnitRepository.class), new BCryptPasswordEncoder());
         User student = new User();
         student.setEmail("student@bsu.edu");
         student.setRole(UserRole.STUDENT.name());
@@ -209,6 +212,53 @@ class UserServiceTests {
 
         assertThrows(IllegalStateException.class,
                 () -> service.resetSuperAdminPasswordFromBootstrap("student@bsu.edu", "new-password"));
+        verify(repository, never()).save(any(User.class));
+    }
+
+    @Test
+    void studentCanUpdateOnlyTheirOwnNameAndProgramme() {
+        UserRepository repository = mock(UserRepository.class);
+        User student = new User();
+        student.setId(5L);
+        student.setEmail("student@bsu.edu");
+        student.setRole(UserRole.STUDENT.name());
+        student.setFullName("Old Name");
+        student.setStudentId("BSU-100");
+        student.setFaculty("Faculty of Physics");
+        when(repository.findByEmailIgnoreCase("student@bsu.edu"))
+                .thenReturn(Optional.of(student));
+        when(repository.save(student)).thenReturn(student);
+        UserService service = new UserService(
+                repository, mock(OrganizationUnitRepository.class), new BCryptPasswordEncoder());
+
+        User updated = service.updateStudentProfile(
+                "student@bsu.edu", " New Name ", "Computer Science");
+
+        assertEquals("New Name", updated.getFullName());
+        assertEquals("Computer Science", updated.getProgramme());
+        assertEquals("BSU-100", updated.getStudentId());
+        assertEquals("Faculty of Physics", updated.getFaculty());
+        verify(repository).save(student);
+    }
+
+    @Test
+    void nonStudentCannotUseStudentProfileUpdate() {
+        UserRepository repository = mock(UserRepository.class);
+        User administrator = new User();
+        administrator.setEmail("admin@bsu.edu");
+        administrator.setRole(UserRole.ADMINISTRATOR.name());
+        administrator.setActive(true);
+        when(repository.findByEmailIgnoreCase("admin@bsu.edu"))
+                .thenReturn(Optional.of(administrator));
+        UserService service = new UserService(
+                repository, mock(OrganizationUnitRepository.class), new BCryptPasswordEncoder());
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.updateStudentProfile(
+                        "admin@bsu.edu", "Name", "Computer Science"));
+
+        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, exception.getStatusCode());
         verify(repository, never()).save(any(User.class));
     }
 }

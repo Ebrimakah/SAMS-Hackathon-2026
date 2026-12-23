@@ -54,6 +54,14 @@ public class UserController {
         return UserResponse.from(userService.requireActiveUser(jwt.getSubject()));
     }
 
+    @PutMapping("/me")
+    public UserResponse updateCurrentStudentProfile(
+            @Valid @RequestBody StudentProfileUpdateRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return UserResponse.from(userService.updateStudentProfile(
+                jwt.getSubject(), request.fullName(), request.programme()));
+    }
+
     @GetMapping
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public List<UserResponse> getAllUsers(@AuthenticationPrincipal Jwt jwt) {

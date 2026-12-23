@@ -12,8 +12,12 @@ const emptyUser = {
   password: '',
   role: 'STUDENT',
   faculty: '',
-  department: ''
+  department: '',
+  studentId: '',
+  programme: ''
 }
+
+const emptyUnit = { name: '', type: 'DEPARTMENT', facultyId: '' }
 
 function SuperAdminDashboard() {
   const navigate = useNavigate()
@@ -21,8 +25,11 @@ function SuperAdminDashboard() {
   const loggedInUser = getLoggedInUser()
   const [applications, setApplications] = useState([])
   const [users, setUsers] = useState([])
+  const [organizationUnits, setOrganizationUnits] = useState([])
   const [form, setForm] = useState(emptyUser)
+  const [unitForm, setUnitForm] = useState(emptyUnit)
   const [editingUserId, setEditingUserId] = useState(null)
+  const [editingUnitId, setEditingUnitId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -30,12 +37,14 @@ function SuperAdminDashboard() {
 
   const loadData = useCallback(async () => {
     try {
-      const [applicationData, userData] = await Promise.all([
+      const [applicationData, userData, unitData] = await Promise.all([
         apiRequest('/api/applications'),
-        apiRequest('/api/users')
+        apiRequest('/api/users'),
+        apiRequest('/api/organization-units?includeInactive=true')
       ])
       setApplications(applicationData)
       setUsers(userData)
+      setOrganizationUnits(unitData)
     } catch (requestError) {
       setError(requestError.message || 'Unable to load system information.')
     } finally {
@@ -78,7 +87,9 @@ function SuperAdminDashboard() {
       password: '',
       role: user.role,
       faculty: user.faculty || '',
-      department: user.department || ''
+      department: user.department || '',
+      studentId: user.studentId || '',
+      programme: user.programme || ''
     })
     setError('')
     setMessage('')
@@ -94,7 +105,9 @@ function SuperAdminDashboard() {
       fullName: form.fullName,
       role: form.role,
       faculty: form.faculty,
-      department: form.department
+      department: form.department,
+      studentId: form.studentId,
+      programme: form.programme
     }
 
     if (form.password) requestBody.password = form.password
@@ -119,6 +132,64 @@ function SuperAdminDashboard() {
       setError(requestError.message || 'Unable to save this user.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  function resetUnitForm() {
+    setUnitForm(emptyUnit)
+    setEditingUnitId(null)
+  }
+
+  function startEditingUnit(unit) {
+    setEditingUnitId(unit.id)
+    setUnitForm({
+      name: unit.name,
+      type: unit.type,
+      facultyId: unit.facultyId ? String(unit.facultyId) : ''
+    })
+  }
+
+  async function saveUnit(event) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setMessage('')
+    const body = {
+      name: unitForm.name,
+      type: unitForm.type,
+      facultyId: unitForm.facultyId ? Number(unitForm.facultyId) : null
+    }
+    try {
+      if (editingUnitId) {
+        await apiRequest(`/api/organization-units/${editingUnitId}`, {
+          method: 'PUT',
+          body
+        })
+        setMessage('Organization unit updated.')
+      } else {
+        await apiRequest('/api/organization-units', { method: 'POST', body })
+        setMessage('Organization unit created.')
+      }
+      resetUnitForm()
+      await loadData()
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to save this organization unit.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function toggleUnitActive(unit) {
+    setError('')
+    setMessage('')
+    try {
+      await apiRequest(`/api/organization-units/${unit.id}/active?active=${!unit.active}`, {
+        method: 'PATCH'
+      })
+      setMessage(unit.active ? 'Organization unit deactivated.' : 'Organization unit activated.')
+      await loadData()
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to update organization unit.')
     }
   }
 
@@ -259,20 +330,57 @@ function SuperAdminDashboard() {
             </div>
             <div className="form-group">
               <label htmlFor="faculty">{t('Faculty (required for Faculty Staff)')}</label>
-              <input
+              <select
                 id="faculty"
                 value={form.faculty}
-                onChange={event => setForm({ ...form, faculty: event.target.value })}
-              />
+                onChange={event => setForm({ ...form, faculty: event.target.value, department: '' })}
+              >
+                <option value="">{t('Select a faculty')}</option>
+                {organizationUnits.filter(unit => unit.type === 'FACULTY' && unit.active).map(unit => (
+                  <option key={unit.id} value={unit.name}>{t(unit.name)}</option>
+                ))}
+              </select>
             </div>
             <div className="form-group">
               <label htmlFor="department">{t('Department')}</label>
-              <input
+              <select
                 id="department"
                 value={form.department}
                 onChange={event => setForm({ ...form, department: event.target.value })}
-              />
+              >
+                <option value="">{t('Select a department')}</option>
+                {organizationUnits
+                  .filter(unit => unit.type === 'DEPARTMENT' && unit.active &&
+                    (!form.faculty || unit.facultyId ===
+                      organizationUnits.find(faculty => faculty.type === 'FACULTY' &&
+                        faculty.name === form.faculty)?.id))
+                  .map(unit => (
+                    <option key={unit.id} value={unit.name}>{t(unit.name)}</option>
+                  ))}
+              </select>
             </div>
+            {form.role === 'STUDENT' && (
+              <>
+                <div className="form-group">
+                  <label htmlFor="studentId">{t('Student Id')}</label>
+                  <input
+                    id="studentId"
+                    value={form.studentId}
+                    onChange={event => setForm({ ...form, studentId: event.target.value })}
+                    maxLength={80}
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="programme">{t('Programme')}</label>
+                  <input
+                    id="programme"
+                    value={form.programme}
+                    onChange={event => setForm({ ...form, programme: event.target.value })}
+                    maxLength={200}
+                  />
+                </div>
+              </>
+            )}
             <div className="profile-actions">
               <button className="primary-button" disabled={saving}>
                 {saving ? t('Saving...') : editingUserId ? t('Save User') : t('Create User')}
@@ -331,6 +439,103 @@ function SuperAdminDashboard() {
                 </tbody>
               </table>
             )}
+          </div>
+        </section>
+
+        <section className="dashboard-section" id="organization-units">
+          <h2>{t('Faculty Departments and Offices')}</h2>
+          <form className="application-form" onSubmit={saveUnit}>
+            <div className="form-group">
+              <label htmlFor="unitName">{t('Name')}</label>
+              <input
+                id="unitName"
+                value={unitForm.name}
+                onChange={event => setUnitForm({ ...unitForm, name: event.target.value })}
+                required
+                maxLength={200}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="unitType">{t('Organization Unit Type')}</label>
+              <select
+                id="unitType"
+                value={unitForm.type}
+                onChange={event => setUnitForm({
+                  ...unitForm,
+                  type: event.target.value,
+                  facultyId: event.target.value === 'DEPARTMENT' ? unitForm.facultyId : ''
+                })}
+              >
+                <option value="DEPARTMENT">{t('Department')}</option>
+                <option value="OFFICE">{t('Office')}</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label htmlFor="unitFaculty">{t('Faculty')}</label>
+              <select
+                id="unitFaculty"
+                value={unitForm.facultyId}
+                onChange={event => setUnitForm({ ...unitForm, facultyId: event.target.value })}
+                required={unitForm.type === 'DEPARTMENT'}
+              >
+                <option value="">{t('Select a faculty')}</option>
+                {organizationUnits.filter(unit => unit.type === 'FACULTY' && unit.active).map(unit => (
+                  <option key={unit.id} value={unit.id}>{t(unit.name)}</option>
+                ))}
+              </select>
+            </div>
+            <div className="profile-actions">
+              <button className="primary-button" disabled={saving}>
+                {saving ? t('Saving...') : editingUnitId ? t('Save Changes') : t('Create Organization Unit')}
+              </button>
+              {editingUnitId && (
+                <button type="button" className="secondary-button" onClick={resetUnitForm}>
+                  {t('Cancel')}
+                </button>
+              )}
+            </div>
+          </form>
+
+          <div className="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('Name')}</th>
+                  <th>{t('Organization Unit Type')}</th>
+                  <th>{t('Faculty')}</th>
+                  <th>{t('State')}</th>
+                  <th>{t('Action')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {organizationUnits.map(unit => (
+                  <tr key={unit.id}>
+                    <td>{unit.name}</td>
+                    <td>{t(unit.type)}</td>
+                    <td>{unit.facultyName || '—'}</td>
+                    <td>{t(unit.active ? 'Active' : 'Inactive')}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => startEditingUnit(unit)}
+                        disabled={unit.type === 'FACULTY'}
+                      >
+                        {t('Edit')}
+                      </button>{' '}
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => toggleUnitActive(unit)}
+                        disabled={unit.type === 'FACULTY' || saving}
+                      >
+                        {t(unit.active ? 'Deactivate' : 'Activate')}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
 

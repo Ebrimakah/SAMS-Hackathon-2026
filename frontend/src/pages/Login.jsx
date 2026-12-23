@@ -1,7 +1,8 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { apiRequest, normalizeRole } from '../api'
+import { apiRequest, normalizeRole, warmBackend } from '../api'
+import { ACCOUNT_TYPES, getDashboardForRole, matchesAccountType } from '../loginRoles'
 import useLanguage from '../useLanguage'
 import '../App.css'
 
@@ -9,10 +10,28 @@ function Login() {
   const navigate = useNavigate()
   const { t } = useLanguage()
 
+  const [accountType, setAccountType] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [backendReady, setBackendReady] = useState(false)
+
+  useEffect(() => {
+    let active = true
+
+    warmBackend()
+      .then(() => {
+        if (active) setBackendReady(true)
+      })
+      .catch(err => {
+        if (active) setError(err.message || t('Unable to connect to the server.'))
+      })
+
+    return () => {
+      active = false
+    }
+  }, [t])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -21,6 +40,9 @@ function Login() {
     setLoading(true)
 
     try {
+      await warmBackend()
+      setBackendReady(true)
+
       const data = await apiRequest('/api/users/login', {
         method: 'POST',
         body: { email: email.trim(), password },
@@ -28,20 +50,16 @@ function Login() {
       })
 
       const role = normalizeRole(data.role)
-
-      // Dashboard destinations
-      const destinations = {
-        STUDENT: '/student-dashboard',
-        FACULTY_STAFF: '/faculty-dashboard',
-        ADMINISTRATOR: '/admin-dashboard',
-        SUPER_ADMIN: '/super-admin-dashboard',
-      }
-
-      const destination = destinations[role]
+      const destination = getDashboardForRole(role)
 
       // Validate user role
       if (!destination) {
         throw new Error(t('Your account has an unrecognised role.'))
+      }
+
+      if (!matchesAccountType(role, accountType)) {
+        setError(t('The selected account type does not match your account.'))
+        return
       }
 
       localStorage.setItem(
@@ -71,7 +89,27 @@ function Login() {
           {t('Sign in to access the Application Forwarding and Tracking System.')}
         </p>
 
+        {!backendReady && !error && (
+          <p role="status">{t('Connecting to the server...')}</p>
+        )}
+
         <form onSubmit={handleSubmit}>
+
+          <div className="form-group">
+            <label htmlFor="accountType">{t('Account Type')}</label>
+            <select
+              id="accountType"
+              name="accountType"
+              value={accountType}
+              onChange={(event) => setAccountType(event.target.value)}
+              required
+            >
+              <option value="" disabled>{t('Select account type')}</option>
+              {ACCOUNT_TYPES.map(({ role, label }) => (
+                <option key={role} value={role}>{t(label)}</option>
+              ))}
+            </select>
+          </div>
 
           {/* Email Address */}
           <div className="form-group">

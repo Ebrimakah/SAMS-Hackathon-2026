@@ -1,85 +1,83 @@
-
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { apiRequest } from '../api'
 import useLanguage from '../useLanguage'
 import SidebarLink from '../components/SidebarLink'
 import SidebarLogoutButton from '../components/SidebarLogoutButton'
 import '../App.css'
 
-const defaultStudent = {
-  fullName: 'Student Name',
-  studentId: 'BSU-2026-001',
-  email: 'student@example.com',
-  faculty: 'Faculty of Applied Mathematics and Cybernetics',
-  department: 'Computer Science',
-  programme: 'Bachelor of Science in Computer Science',
-  accountType: 'Student'
-}
-
 function StudentProfile() {
   const navigate = useNavigate()
   const { t } = useLanguage()
-
-  // Load saved profile or use default information
-  const [student, setStudent] = useState(() => {
-    const savedProfile = JSON.parse(
-      localStorage.getItem('studentProfile') || 'null'
-    )
-
-    if (!savedProfile) return defaultStudent
-
-    return {
-      fullName: savedProfile.fullName || savedProfile.FullName || defaultStudent.fullName,
-      studentId: savedProfile.studentId || savedProfile.StudentId || defaultStudent.studentId,
-      email: savedProfile.email || savedProfile.Email || defaultStudent.email,
-      faculty: savedProfile.faculty || savedProfile.Faculty || defaultStudent.faculty,
-      department: savedProfile.department || savedProfile.Department || defaultStudent.department,
-      programme: savedProfile.programme || savedProfile.Programme || defaultStudent.programme,
-      accountType: savedProfile.accountType || savedProfile.AccountType || defaultStudent.accountType
-    }
-  })
-
+  const [student, setStudent] = useState(null)
   const [editing, setEditing] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
-  // Store original information for Cancel
-  const [originalStudent, setOriginalStudent] = useState(student)
+  useEffect(() => {
+    apiRequest('/api/users/me')
+      .then(setStudent)
+      .catch(requestError => {
+        setError(requestError.message || 'Unable to load your profile.')
+      })
+      .finally(() => setLoading(false))
+  }, [])
 
   function handleChange(event) {
     const { name, value } = event.target
-
-    setStudent(previous => ({
-      ...previous,
-      [name]: value
-    }))
+    setStudent(previous => ({ ...previous, [name]: value }))
   }
 
-  // Save updated profile
-  function handleSave() {
-    localStorage.setItem('studentProfile', JSON.stringify(student))
-    setOriginalStudent(student)
-    setEditing(false)
-    alert(t('Profile updated successfully!'))
+  async function handleSave(event) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      const updated = await apiRequest('/api/users/me', {
+        method: 'PUT',
+        body: { fullName: student.fullName, programme: student.programme }
+      })
+      setStudent(updated)
+      setEditing(false)
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to update your profile.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  // Cancel editing
   function handleCancel() {
-    setStudent(originalStudent)
-    setEditing(false)
+    apiRequest('/api/users/me')
+      .then(setStudent)
+      .catch(requestError => {
+        setError(requestError.message || 'Unable to reload your profile.')
+      })
+      .finally(() => setEditing(false))
   }
+
+  function handleLogout() {
+    localStorage.removeItem('loggedInUser')
+    navigate('/login')
+  }
+
+  const fields = student ? [
+    { key: 'fullName', label: 'Full Name', editable: true },
+    { key: 'studentId', label: 'Student Id' },
+    { key: 'email', label: 'Email' },
+    { key: 'faculty', label: 'Faculty' },
+    { key: 'department', label: 'Department' },
+    { key: 'programme', label: 'Programme', editable: true }
+  ] : []
 
   return (
     <div className="dashboard">
-
-      {/* Sidebar */}
       <aside className="sidebar">
-
         <div className="sidebar-brand">
           <h2>S.A.M.S.</h2>
           <p>{t('Application Forwarding and Tracking System')}</p>
         </div>
-
         <div className="sidebar-divider"></div>
-
         <nav>
           <SidebarLink to="/student-dashboard" icon="dashboard">
             {t('Dashboard')}
@@ -94,34 +92,20 @@ function StudentProfile() {
             {t('My Profile')}
           </SidebarLink>
         </nav>
-
-        <SidebarLogoutButton onClick={() => {
-            localStorage.removeItem('loggedInUser')
-            navigate('/login')
-          }}>
-          {t('Logout')}
-        </SidebarLogoutButton>
-
-        {/* University Logo */}
+        <SidebarLogoutButton onClick={handleLogout}>{t('Logout')}</SidebarLogoutButton>
         <div className="university-logo-container">
           <div className="sidebar-divider"></div>
-
           <img
             src="/bsu-logo.png.png"
             alt={t('Baku State University')}
             className="university-logo"
           />
-
           <p>{t('Baku State University')}</p>
-
           <div className="sidebar-divider"></div>
         </div>
-
       </aside>
 
-      {/* Main Content */}
       <main className="dashboard-content">
-
         <div className="dashboard-header">
           <div>
             <h1>{t('My Profile')}</h1>
@@ -129,89 +113,68 @@ function StudentProfile() {
           </div>
         </div>
 
-        <div className="profile-card">
+        {loading && <p>{t('Loading profile...')}</p>}
+        {error && <p role="alert">{t(error)}</p>}
 
-          {/* Profile Header */}
-          <div className="profile-header">
-            <div className="profile-avatar">
-              {student.fullName.charAt(0).toUpperCase()}
-            </div>
-
-            <div>
-              <h2>{student.fullName}</h2>
-              <p>{t(student.accountType)}</p>
-            </div>
-          </div>
-
-          {/* Profile Information */}
-          <div className="profile-details">
-
-            {Object.entries(student).map(([key, value]) => (
-              <div className="detail-item" key={key}>
-
-                <label>
-                  {t({
-                    fullName: 'Full Name',
-                    studentId: 'Student Id',
-                    email: 'Email',
-                    faculty: 'Faculty',
-                    department: 'Department',
-                    programme: 'Programme',
-                    accountType: 'Account Type'
-                  }[key])}
-                </label>
-
-                {editing && key !== 'studentId' && key !== 'accountType' ? (
-                  <input
-                    type="text"
-                    name={key}
-                    value={value}
-                    onChange={handleChange}
-                  />
-                ) : (
-                  <p>{t(value)}</p>
-                )}
-
+        {!loading && student && (
+          <form className="profile-card" onSubmit={handleSave}>
+            <div className="profile-header">
+              <div className="profile-avatar">
+                {(student.fullName || '?').charAt(0).toUpperCase()}
               </div>
-            ))}
+              <div>
+                <h2>{student.fullName}</h2>
+                <p>{t(student.role)}</p>
+              </div>
+            </div>
 
-          </div>
+            <div className="profile-details">
+              {fields.map(({ key, label, editable }) => (
+                <div className="detail-item" key={key}>
+                  <label htmlFor={`profile-${key}`}>{t(label)}</label>
+                  {editing && editable ? (
+                    <input
+                      id={`profile-${key}`}
+                      name={key}
+                      value={student[key] || ''}
+                      onChange={handleChange}
+                      required={key === 'fullName'}
+                      maxLength={key === 'fullName' ? 120 : 200}
+                    />
+                  ) : (
+                    <p>{student[key] || t('Not available')}</p>
+                  )}
+                </div>
+              ))}
+            </div>
 
-          {/* Profile Actions */}
-          <div className="profile-actions">
-
-            {editing ? (
-              <>
+            <div className="profile-actions">
+              {editing ? (
+                <>
+                  <button className="primary-button" disabled={saving}>
+                    {saving ? t('Saving...') : t('Save Changes')}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={handleCancel}
+                    disabled={saving}
+                  >
+                    {t('Cancel')}
+                  </button>
+                </>
+              ) : (
                 <button
+                  type="button"
                   className="primary-button"
-                  onClick={handleSave}
+                  onClick={() => setEditing(true)}
                 >
-                  {t('Save Changes')}
+                  {t('Edit Profile')}
                 </button>
-
-                <button
-                  className="secondary-button"
-                  onClick={handleCancel}
-                >
-                  {t('Cancel')}
-                </button>
-              </>
-            ) : (
-              <button
-                className="primary-button"
-                onClick={() => {
-                  setOriginalStudent(student)
-                  setEditing(true)
-                }}
-              >
-                {t('Edit Profile')}
-              </button>
-            )}
-
-          </div>
-
-        </div>
-
+              )}
+            </div>
+          </form>
+        )}
       </main>
     </div>
   )

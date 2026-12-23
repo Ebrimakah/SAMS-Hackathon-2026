@@ -21,6 +21,12 @@ public class UserUpdateRequest {
     @Size(min = 8, max = 72)
     private String password;
 
+    @Size(max = 80)
+    private String studentId;
+
+    @Size(max = 200)
+    private String programme;
+
     public String getFullName() {
         return fullName;
     }
@@ -59,5 +65,21 @@ public class UserUpdateRequest {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public String getStudentId() {
+        return studentId;
+    }
+
+    public void setStudentId(String studentId) {
+        this.studentId = studentId;
+    }
+
+    public String getProgramme() {
+        return programme;
+    }
+
+    public void setProgramme(String programme) {
+        this.programme = programme;
     }
 }

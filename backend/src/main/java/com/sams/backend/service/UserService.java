@@ -5,6 +5,9 @@ import com.sams.backend.dto.ManagedUserRequest;
 import com.sams.backend.dto.UserRegistrationRequest;
 import com.sams.backend.dto.UserUpdateRequest;
 import com.sams.backend.model.User;
+import com.sams.backend.model.OrganizationUnit;
+import com.sams.backend.model.OrganizationUnitType;
+import com.sams.backend.repository.OrganizationUnitRepository;
 import com.sams.backend.repository.UserRepository;
 import com.sams.backend.security.UserRole;
 
@@ -26,12 +29,15 @@ public class UserService {
     private static final Logger logger = LoggerFactory.getLogger(UserService.class);
 
     private final UserRepository userRepository;
+    private final OrganizationUnitRepository organizationUnitRepository;
     private final PasswordEncoder passwordEncoder;
 
     public UserService(
             UserRepository userRepository,
+            OrganizationUnitRepository organizationUnitRepository,
             PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.organizationUnitRepository = organizationUnitRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -239,6 +245,17 @@ public class UserService {
         return user;
     }
 
+    @Transactional
+    public User updateStudentProfile(String email, String fullName, String programme) {
+        User user = requireRole(email, UserRole.STUDENT);
+        if (fullName == null || fullName.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Full name is required.");
+        }
+        user.setFullName(fullName.trim());
+        user.setProgramme(blankToNull(programme));
+        return userRepository.save(user);
+    }
+
     public List<User> getAllUsers() {
         return userRepository.findAll();
     }
@@ -278,7 +295,9 @@ public class UserService {
                 request.getFullName(),
                 request.getRole(),
                 request.getFaculty(),
-                request.getDepartment()
+                request.getDepartment(),
+                request.getStudentId(),
+                request.getProgramme()
         );
 
         return userRepository.save(user);
@@ -316,7 +335,9 @@ public class UserService {
                 request.getFullName(),
                 request.getRole(),
                 request.getFaculty(),
-                request.getDepartment()
+                request.getDepartment(),
+                request.getStudentId(),
+                request.getProgramme()
         );
 
         if (request.getPassword() != null
@@ -354,7 +375,9 @@ public class UserService {
             String fullName,
             String role,
             String faculty,
-            String department) {
+            String department,
+            String studentId,
+            String programme) {
 
         UserRole normalizedRole;
 
@@ -385,8 +408,56 @@ public class UserService {
 
         user.setFullName(fullName.trim());
         user.setRole(normalizedRole.name());
-        user.setFaculty(blankToNull(faculty));
-        user.setDepartment(blankToNull(department));
+        String normalizedStudentId = blankToNull(studentId);
+        if (normalizedStudentId != null) {
+            userRepository.findByStudentIdIgnoreCase(normalizedStudentId)
+                    .filter(existing -> !Objects.equals(existing.getId(), user.getId()))
+                    .ifPresent(existing -> {
+                        throw new ResponseStatusException(
+                                HttpStatus.CONFLICT, "Student ID is already assigned.");
+                    });
+        }
+        OrganizationUnit facultyUnit = resolveUnit(
+                faculty, OrganizationUnitType.FACULTY, null);
+        OrganizationUnit departmentUnit = resolveUnit(
+                department,
+                OrganizationUnitType.DEPARTMENT,
+                facultyUnit == null ? null : facultyUnit.getId());
+
+        if (!isBlank(faculty) && facultyUnit == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Select a faculty from the organization catalog.");
+        }
+        if (!isBlank(department) && departmentUnit == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Select a department from the organization catalog.");
+        }
+
+        user.setFacultyUnit(facultyUnit);
+        user.setDepartmentUnit(departmentUnit);
+        if (facultyUnit == null) user.setFaculty(blankToNull(faculty));
+        if (departmentUnit == null) user.setDepartment(blankToNull(department));
+        user.setStudentId(normalizedStudentId);
+        user.setProgramme(blankToNull(programme));
+    }
+
+    private OrganizationUnit resolveUnit(
+            String name, OrganizationUnitType type, Long facultyId) {
+        if (isBlank(name)) return null;
+        if (type == OrganizationUnitType.DEPARTMENT && facultyId == null) {
+            return null;
+        }
+        var unit = type == OrganizationUnitType.DEPARTMENT
+                ? organizationUnitRepository.findByNameIgnoreCaseAndTypeAndParent_Id(
+                        name.trim(), type, facultyId)
+                : organizationUnitRepository.findByNameIgnoreCaseAndType(name.trim(), type);
+        return unit
+                .filter(OrganizationUnit::isActive)
+                .orElse(null);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private void ensureEmailAvailable(String email) {

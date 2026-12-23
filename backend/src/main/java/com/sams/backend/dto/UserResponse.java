@@ -9,6 +9,10 @@ public record UserResponse(
         String role,
         String faculty,
         String department,
+        String studentId,
+        String programme,
+        Long facultyUnitId,
+        Long departmentUnitId,
         boolean active) {
 
     public static UserResponse from(User user) {
@@ -19,6 +23,10 @@ public record UserResponse(
                 user.getRole(),
                 user.getFaculty(),
                 user.getDepartment(),
+                user.getStudentId(),
+                user.getProgramme(),
+                user.getFacultyUnit() == null ? null : user.getFacultyUnit().getId(),
+                user.getDepartmentUnit() == null ? null : user.getDepartmentUnit().getId(),
                 user.isActive()
         );
     }

@@ -26,6 +26,20 @@ public class User {
 
     private String department;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "faculty_unit_id")
+    private OrganizationUnit facultyUnit;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "department_unit_id")
+    private OrganizationUnit departmentUnit;
+
+    @Column(name = "student_id", length = 80, unique = true)
+    private String studentId;
+
+    @Column(length = 200)
+    private String programme;
+
     @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean active = true;
 
@@ -86,6 +100,46 @@ public class User {
 
     public void setDepartment(String department) {
         this.department = department;
+    }
+
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    public OrganizationUnit getFacultyUnit() {
+        return facultyUnit;
+    }
+
+    public void setFacultyUnit(OrganizationUnit facultyUnit) {
+        this.facultyUnit = facultyUnit;
+        if (facultyUnit != null) {
+            this.faculty = facultyUnit.getName();
+        }
+    }
+
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    public OrganizationUnit getDepartmentUnit() {
+        return departmentUnit;
+    }
+
+    public void setDepartmentUnit(OrganizationUnit departmentUnit) {
+        this.departmentUnit = departmentUnit;
+        if (departmentUnit != null) {
+            this.department = departmentUnit.getName();
+        }
+    }
+
+    public String getStudentId() {
+        return studentId;
+    }
+
+    public void setStudentId(String studentId) {
+        this.studentId = studentId;
+    }
+
+    public String getProgramme() {
+        return programme;
+    }
+
+    public void setProgramme(String programme) {
+        this.programme = programme;
     }
 
     public boolean isActive() {

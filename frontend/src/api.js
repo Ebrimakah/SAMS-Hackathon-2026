@@ -6,6 +6,36 @@ const API_BASE_URL = (
 )
   .replace(/\/$/, '')
 
+let backendReadyPromise
+
+export function warmBackend() {
+  if (!backendReadyPromise) {
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(() => controller.abort(), 90000)
+
+    backendReadyPromise = fetch(`${API_BASE_URL}/api/health`, {
+      cache: 'no-store',
+      signal: controller.signal
+    })
+      .then(async response => {
+        if (!response.ok) {
+          throw new Error('Unable to connect to the server.')
+        }
+        await response.text()
+      })
+      .catch(error => {
+        backendReadyPromise = undefined
+        if (error.name === 'AbortError') {
+          throw new Error('The server is taking too long to respond. Please try again.')
+        }
+        throw error
+      })
+      .finally(() => window.clearTimeout(timeoutId))
+  }
+
+  return backendReadyPromise
+}
+
 export function getLoggedInUser() {
   const rawUser = localStorage.getItem('loggedInUser')
   return rawUser ? JSON.parse(rawUser) : null

@@ -1,11 +1,18 @@
 package com.sams.backend.service;
 
 import com.sams.backend.dto.AdditionalInformationRequest;
+import com.sams.backend.dto.ApplicationDocumentResponse;
 import com.sams.backend.dto.ApplicationSubmissionRequest;
 import com.sams.backend.dto.StatusUpdateRequest;
 import com.sams.backend.model.Application;
+import com.sams.backend.model.ApplicationDocument;
+import com.sams.backend.model.OrganizationUnit;
+import com.sams.backend.model.OrganizationUnitType;
 import com.sams.backend.model.User;
+import com.sams.backend.repository.ApplicationDocumentRepository;
+import com.sams.backend.repository.OrganizationUnitRepository;
 import com.sams.backend.repository.ApplicationRepository;
+import com.sams.backend.security.FacultyCatalog;
 import com.sams.backend.security.UserRole;
 import com.sams.backend.service.DocumentStorageService.StoredDocument;
 import org.springframework.core.io.Resource;
@@ -33,24 +40,7 @@ public class ApplicationService {
     public static final String FORWARDED_TO_ADMINISTRATION = "Forwarded to Administration";
     public static final String COMPLETED = "Completed";
 
-    private static final Set<String> FACULTIES = Set.of(
-            "Faculty of Applied Mathematics and Cybernetics",
-            "Faculty of Biology",
-            "Faculty of Chemistry",
-            "Faculty of Ecology and Soil Science",
-            "Faculty of Geography",
-            "Faculty of Geology",
-            "Faculty of History",
-            "Faculty of International Relations and Economy",
-            "Faculty of Journalism",
-            "Faculty of Law",
-            "Faculty of Library Science and Information",
-            "Faculty of Mechanics and Mathematics",
-            "Faculty of Oriental Studies",
-            "Faculty of Philology",
-            "Faculty of Physics",
-            "Faculty of Social Science and Psychology"
-    );
+    private static final Set<String> FACULTIES = Set.copyOf(FacultyCatalog.NAMES);
 
     private static final Set<String> FACULTY_STATUSES = Set.of(
             UNDER_REVIEW, PROCESSING, AWAITING_STUDENT_INFORMATION,
@@ -61,14 +51,23 @@ public class ApplicationService {
     );
 
     private final ApplicationRepository applicationRepository;
+    private final ApplicationDocumentRepository applicationDocumentRepository;
+    private final OrganizationUnitRepository organizationUnitRepository;
+    private final ApplicationNotificationService notificationService;
     private final UserService userService;
     private final DocumentStorageService documentStorageService;
 
     public ApplicationService(
             ApplicationRepository applicationRepository,
+            ApplicationDocumentRepository applicationDocumentRepository,
+            OrganizationUnitRepository organizationUnitRepository,
+            ApplicationNotificationService notificationService,
             UserService userService,
             DocumentStorageService documentStorageService) {
         this.applicationRepository = applicationRepository;
+        this.applicationDocumentRepository = applicationDocumentRepository;
+        this.organizationUnitRepository = organizationUnitRepository;
+        this.notificationService = notificationService;
         this.userService = userService;
         this.documentStorageService = documentStorageService;
     }
@@ -79,10 +78,19 @@ public class ApplicationService {
         String faculty = canonicalFaculty(request.getFaculty());
 
         Application application = new Application();
+        application.setStudent(actor);
         application.setStudentName(actor.getFullName());
         application.setStudentEmail(actor.getEmail());
         application.setApplicationType(request.getApplicationType().trim());
         application.setFaculty(faculty);
+        OrganizationUnit facultyUnit = organizationUnitRepository
+                .findByNameIgnoreCaseAndType(faculty, OrganizationUnitType.FACULTY)
+                .filter(unit -> unit.isActive())
+                .orElse(null);
+        if (facultyUnit != null) {
+            application.setFacultyUnit(facultyUnit);
+            application.setCurrentDepartment(facultyUnit);
+        }
         application.setSubject(request.getSubject().trim());
         application.setDescription(request.getDescription().trim());
         application.setStatus(SUBMITTED);
@@ -102,7 +110,10 @@ public class ApplicationService {
                 application.setSupportingDocumentName(stored.originalName());
             }
 
-            return applicationRepository.save(application);
+            Application saved = applicationRepository.save(application);
+            notificationService.notifyStudent(
+                    saved, "Your application " + saved.getApplicationNumber() + " was submitted.");
+            return saved;
         } catch (RuntimeException exception) {
             if (stored != null) {
                 deleteStoredFile(stored.key());
@@ -206,8 +217,14 @@ public class ApplicationService {
             application.setFeedback(request.getFeedback().trim());
         }
 
+        String previousStatus = application.getStatus();
         application.setStatus(nextStatus);
-        return applicationRepository.save(application);
+        Application saved = applicationRepository.save(application);
+        if (!previousStatus.equals(nextStatus)) {
+            notificationService.notifyStudent(
+                    saved, "Your application status changed to " + nextStatus + ".");
+        }
+        return saved;
     }
 
     @Transactional
@@ -227,7 +244,10 @@ public class ApplicationService {
         application.setForwardedToAdministration(true);
         application.setAssignedStaffEmail(actor.getEmail());
         application.setStatus(FORWARDED_TO_ADMINISTRATION);
-        return applicationRepository.save(application);
+        Application saved = applicationRepository.save(application);
+        notificationService.notifyStudent(
+                saved, "Your application was forwarded to Administration.");
+        return saved;
     }
 
     @Transactional
@@ -253,10 +273,7 @@ public class ApplicationService {
         User actor = userService.requireActiveUser(actorEmail);
         Application application = findApplication(id);
         assertCanProcess(application, actor);
-        Set<String> uploadableStatuses = roleOf(actor) == UserRole.FACULTY_STAFF
-                ? Set.of(UNDER_REVIEW, PROCESSING)
-                : Set.of(FORWARDED_TO_ADMINISTRATION, PROCESSING);
-        if (!uploadableStatuses.contains(application.getStatus())) {
+        if (!isDocumentUploadAllowed(application, actor)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "The request must be in review or processing before its document is uploaded.");
@@ -276,11 +293,81 @@ public class ApplicationService {
             scheduleDeleteAfterCommit(previousKey);
         }
         try {
-            return applicationRepository.save(application);
+            Application saved = applicationRepository.save(application);
+            notificationService.notifyStudent(
+                    saved, "A document is available for your application.");
+            return saved;
         } catch (RuntimeException exception) {
             deleteStoredFile(stored.key());
             throw exception;
         }
+    }
+
+    @Transactional
+    public ApplicationDocumentResponse uploadResponseDocument(
+            Long id, MultipartFile file, String actorEmail) {
+        User actor = userService.requireActiveUser(actorEmail);
+        Application application = findApplication(id);
+        assertCanProcess(application, actor);
+        if (!isDocumentUploadAllowed(application, actor)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "The request must be in review or processing before a document is uploaded.");
+        }
+
+        StoredDocument stored = documentStorageService.store(file);
+        if (stored == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Choose a document to upload.");
+        }
+        scheduleDeleteOnRollback(stored.key());
+
+        ApplicationDocument document = new ApplicationDocument();
+        document.setApplication(application);
+        document.setUploadedBy(actor);
+        document.setStorageKey(stored.key());
+        document.setFileName(stored.originalName());
+
+        try {
+            ApplicationDocument saved = applicationDocumentRepository.save(document);
+            notificationService.notifyStudent(
+                    application, "A document is available for your application.");
+            return ApplicationDocumentResponse.from(saved);
+        } catch (RuntimeException exception) {
+            deleteStoredFile(stored.key());
+            throw exception;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApplicationDocumentResponse> getResponseDocuments(
+            Long id, String actorEmail) {
+        User actor = userService.requireActiveUser(actorEmail);
+        Application application = findApplication(id);
+        assertCanAccess(application, actor);
+        return applicationDocumentRepository
+                .findByApplication_IdOrderByUploadedAtDesc(id)
+                .stream()
+                .map(ApplicationDocumentResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public DocumentDownload downloadResponseDocument(
+            Long id, Long documentId, String actorEmail) {
+        User actor = userService.requireActiveUser(actorEmail);
+        Application application = findApplication(id);
+        assertCanAccess(application, actor);
+
+        ApplicationDocument document = applicationDocumentRepository.findById(documentId)
+                .filter(candidate -> candidate.getApplication().getId().equals(application.getId()))
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Document not found."));
+        Resource resource = documentStorageService.load(document.getStorageKey());
+        return new DocumentDownload(
+                resource,
+                document.getFileName(),
+                documentStorageService.mediaTypeFor(document.getStorageKey()));
     }
 
     private void scheduleDeleteOnRollback(String key) {
@@ -415,6 +502,13 @@ public class ApplicationService {
             return;
         }
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Staff permissions are required.");
+    }
+
+    private static boolean isDocumentUploadAllowed(Application application, User actor) {
+        Set<String> uploadableStatuses = roleOf(actor) == UserRole.FACULTY_STAFF
+                ? Set.of(UNDER_REVIEW, PROCESSING)
+                : Set.of(FORWARDED_TO_ADMINISTRATION, PROCESSING);
+        return uploadableStatuses.contains(application.getStatus());
     }
 
     private static void assertStudentOwns(Application application, User actor) {
