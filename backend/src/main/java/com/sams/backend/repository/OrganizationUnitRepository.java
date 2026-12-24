@@ -15,6 +15,8 @@ public interface OrganizationUnitRepository extends JpaRepository<OrganizationUn
     Optional<OrganizationUnit> findByNameIgnoreCaseAndType(
             String name, OrganizationUnitType type);
 
+    List<OrganizationUnit> findAllByType(OrganizationUnitType type);
+
     Optional<OrganizationUnit> findByNameIgnoreCaseAndTypeAndParent_Id(
             String name, OrganizationUnitType type, Long parentId);
 

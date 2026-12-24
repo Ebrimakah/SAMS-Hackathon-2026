@@ -4,6 +4,7 @@ import com.sams.backend.dto.OrganizationUnitRequest;
 import com.sams.backend.model.OrganizationUnit;
 import com.sams.backend.model.OrganizationUnitType;
 import com.sams.backend.repository.OrganizationUnitRepository;
+import com.sams.backend.security.FacultyCatalog;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,35 @@ public class OrganizationUnitService {
 
     public OrganizationUnitService(OrganizationUnitRepository organizationUnitRepository) {
         this.organizationUnitRepository = organizationUnitRepository;
+    }
+
+    @Transactional
+    public int ensureFacultyCatalog() {
+        List<OrganizationUnit> existingFaculties =
+                organizationUnitRepository.findAllByType(OrganizationUnitType.FACULTY);
+        int changed = 0;
+
+        for (String facultyName : FacultyCatalog.NAMES) {
+            OrganizationUnit existing = existingFaculties.stream()
+                    .filter(faculty -> faculty.getName().equalsIgnoreCase(facultyName))
+                    .findFirst()
+                    .orElse(null);
+
+            if (existing == null) {
+                OrganizationUnit faculty = new OrganizationUnit();
+                faculty.setName(facultyName);
+                faculty.setType(OrganizationUnitType.FACULTY);
+                faculty.setActive(true);
+                existingFaculties.add(organizationUnitRepository.save(faculty));
+                changed++;
+            } else if (!existing.isActive()) {
+                existing.setActive(true);
+                organizationUnitRepository.save(existing);
+                changed++;
+            }
+        }
+
+        return changed;
     }
 
     @Transactional(readOnly = true)

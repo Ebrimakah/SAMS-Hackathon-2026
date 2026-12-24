@@ -4,11 +4,14 @@ import com.sams.backend.dto.OrganizationUnitRequest;
 import com.sams.backend.model.OrganizationUnit;
 import com.sams.backend.model.OrganizationUnitType;
 import com.sams.backend.repository.OrganizationUnitRepository;
+import com.sams.backend.security.FacultyCatalog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -85,5 +88,31 @@ class OrganizationUnitServiceTests {
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void ensuresAllCatalogFacultiesExistAndAreActiveWithoutDuplicates() {
+        List<OrganizationUnit> faculties = new ArrayList<>();
+        OrganizationUnit inactiveFaculty = new OrganizationUnit();
+        inactiveFaculty.setName("Faculty of Physics");
+        inactiveFaculty.setType(OrganizationUnitType.FACULTY);
+        inactiveFaculty.setActive(false);
+        faculties.add(inactiveFaculty);
+        when(repository.findAllByType(OrganizationUnitType.FACULTY))
+                .thenAnswer(invocation -> new ArrayList<>(faculties));
+        when(repository.save(any(OrganizationUnit.class))).thenAnswer(invocation -> {
+            OrganizationUnit saved = invocation.getArgument(0);
+            if (!faculties.contains(saved)) {
+                faculties.add(saved);
+            }
+            return saved;
+        });
+
+        assertEquals(FacultyCatalog.NAMES.size(), service.ensureFacultyCatalog());
+        assertTrue(inactiveFaculty.isActive());
+        assertEquals(FacultyCatalog.NAMES.size(), faculties.size());
+
+        assertEquals(0, service.ensureFacultyCatalog());
+        assertEquals(FacultyCatalog.NAMES.size(), faculties.size());
     }
 }
