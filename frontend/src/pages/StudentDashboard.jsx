@@ -14,6 +14,9 @@ function StudentDashboard() {
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [faculties, setFaculties] = useState([])
+  const [facultiesLoading, setFacultiesLoading] = useState(true)
+  const [facultiesError, setFacultiesError] = useState('')
 
   // Get logged-in user information
   const loggedInUser = getLoggedInUser()
@@ -33,6 +36,15 @@ function StudentDashboard() {
     }
 
     fetchApplications()
+  }, [])
+
+  useEffect(() => {
+    apiRequest('/api/organization-units?type=FACULTY')
+      .then(setFaculties)
+      .catch(requestError => {
+        setFacultiesError(requestError.message || 'Unable to load faculties.')
+      })
+      .finally(() => setFacultiesLoading(false))
   }, [])
 
   // Calculate application statistics
@@ -109,6 +121,10 @@ function StudentDashboard() {
 
           <SidebarLink href="#applications" icon="applications">
             {t('My Applications')}
+          </SidebarLink>
+
+          <SidebarLink href="#faculties" icon="applications">
+            {t('Faculties')}
           </SidebarLink>
 
           <SidebarLink to="/student-profile" icon="profile">
@@ -190,6 +206,40 @@ function StudentDashboard() {
             </div>
 
           </div>
+        </section>
+
+        <section id="faculties" className="faculty-directory">
+          <div className="faculty-directory-header">
+            <div>
+              <h2>{t('Faculties of Baku State University')}</h2>
+              <p>{t('Choose a faculty when submitting an application.')}</p>
+            </div>
+            <Link to="/submit-application" className="primary-button">
+              {t('Submit Application')}
+            </Link>
+          </div>
+
+          {facultiesLoading && (
+            <p role="status">{t('Loading faculty list...')}</p>
+          )}
+
+          {facultiesError && (
+            <p role="alert" className="faculty-directory-error">
+              {t(facultiesError)}
+            </p>
+          )}
+
+          {!facultiesLoading && !facultiesError && faculties.length === 0 && (
+            <p>{t('No active faculties are currently available.')}</p>
+          )}
+
+          {!facultiesLoading && !facultiesError && faculties.length > 0 && (
+            <ul className="faculty-list">
+              {faculties.map(faculty => (
+                <li key={faculty.id}>{t(faculty.name)}</li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {/* Applications */}
